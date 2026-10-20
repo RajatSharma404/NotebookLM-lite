@@ -414,3 +414,98 @@ This document maintains a living, structured record of every user prompt, archit
     - Golden Evaluation Benchmark: 100% passing across Context Precision, Recall, Citation Accuracy, and Abstention.
   - Extensively updated [README.md](file:///d:/NotebookLM%20lite/README.md) with complete end-to-end architecture documentation, all 9 phases, FTS5 hybrid retrieval, FlashRank reranker, citation verification, Map-Reduce studio synthesis, HTTP 206 audio streaming, security hardening, and test suites.
   - Maintained living session record in [CONTEXT.md](file:///d:/NotebookLM%20lite/CONTEXT.md).
+
+---
+
+### Prompt 26: Recruiter-Grade Candidate Audit & Evidence Base Formulation
+- **User Intent**: Audit and review 21 role-specific resume PDFs for candidate Rajat Sharma (B.Tech CSE 2027, KIT Kanpur, CGPA 7.2) to eliminate contradictions, unverified skills, and missing links before re-compilation.
+- **Context & Constraints**: Strict factual truth without fabrication. Every bullet point must survive a 15-minute technical screen.
+- **Actions Taken**:
+  - **Step 0 (GitHub & Local Drive Audit)**:
+    - Audited 20 public repositories on `github.com/RajatSharma404`.
+    - Discovered 1,767 contributions in the past 12 months (~4.8/day).
+    - Discovered unpushed production codebase on local disk: `D:\Internship\mock-test-365` (Go 1.25, Fiber v2, GORM, PostgreSQL, JSONB, JWT, multi-stage Dockerfile, GitLab CI).
+    - Verified live domains: `portfolio-chi-self-31.vercel.app`, `ghost-ai-omega-ten.vercel.app`, `dsa-backend.onrender.com`.
+  - **Step 1 (Evidence Base Formulation)**:
+    - Analyzed all 21 existing resumes, extracting 48 Pradite bullet variations, 21 Sparqor bullet variations, and 70 skills.
+    - Identified major contradictions: Pradite and Sparqor titles/roles shifting between frontend, backend, and DevOps.
+    - Flagged 11 zero-evidence skills (Redis, Kubernetes, ClickHouse, OpenTelemetry, Spring Data JPA, Java 17, JUnit, Nginx, Container Security, Index Tuning, Monitoring).
+    - Flagged unmeasured latency metrics ("sub-80ms", "sub-3s") and false adoption claims ("gaining active adoption" on 0 stars).
+    - Authored [`resumes-v3/GITHUB_AUDIT.md`](file:///d:/NotebookLM%20lite/resumes-v3/GITHUB_AUDIT.md) and [`resumes-v3/EVIDENCE.md`](file:///d:/NotebookLM%20lite/resumes-v3/EVIDENCE.md).
+
+---
+
+### Prompt 27: Audit Gate Decisions & Project Alignment
+- **User Intent**: Resolve audit findings with candidate approval:
+  1. Approve Canonical Experience Truth for Pradite & Sparqor.
+  2. Approve completely removing all zero-evidence skills.
+  3. Swap project selection: remove `outpost-zero` and feature `DSA-Tracker Pro` (17 organic stars).
+- **Actions Taken**:
+  - Locked **Pradite** experience strictly to: `Co-Founder & Frontend Engineer` (June 2026 – Present), centering on Monaco Editor integration in React 19, token-stream parsing, client-side cancellation tokens, UI subscriber memory leak fixes, and Supabase PostgreSQL session endpoints.
+  - Locked **Sparqor Technologies** strictly to: `Software Engineer Intern` (May 2026 – July 2026), centering on Go 1.25 backend services (Fiber, GORM, PostgreSQL) in MockTest365 and Next.js / Gemini AI client interfaces.
+  - Removed all 11 zero-evidence skills across all 21 resumes, capping technical skills to ~20 verified technologies per resume.
+  - Replaced `outpost-zero` with `DSA-Tracker Pro` (TypeScript, Node.js, Express, Prisma ORM, PostgreSQL, Docker Compose, 17 stars) across 19 of the 21 resumes.
+
+---
+
+### Prompt 28: Master Resume Generation (v3) Across 21 Target Roles
+- **User Intent**: Compile tailored, single-page, ATS-compliant resumes for all 21 target opportunities into `D:\NotebookLM lite\resumes-v3\`.
+- **Actions Taken**:
+  - Authored master compilation script `scratch/build_resumes_v3.py`.
+  - Configured 21 role specs with custom skill subsets, canonical experience bullets, 3 tailored projects per resume (DSA-Tracker, MockTest365, Ghost AI, NotebookLM-lite, FitFlow, 3D Portfolio), and contact headers featuring all 4 clickable links (LinkedIn, GitHub, LeetCode, Portfolio).
+  - Generated 21 `.docx`, 21 `.html`, 21 `.pdf` (via headless Google Chrome), 21 `.txt`, and 21 `_NOTES.md` files plus `CHANGELOG.md` and `TODO.md` (109 total files).
+  - Executed automated PyMuPDF page check: **21 / 21 PDFs strictly verified as 1 page**.
+
+---
+
+### Prompt 29: Post-Generation Cleanup (PDFs Only)
+- **User Intent**: Delete excess files (`.docx`, `.html`, `.txt`, `.md`) from `D:\NotebookLM lite\resumes-v3\`, keeping only the 21 `.pdf` resumes.
+- **Actions Taken**:
+  - Backed up markdown audit files (`GITHUB_AUDIT.md`, `EVIDENCE.md`, `CHANGELOG.md`, `TODO.md`) into internal scratch directory `scratch/audit_docs/`.
+  - Executed PowerShell removal of all non-PDF files in `resumes-v3/`.
+  - Verified folder contents: **strictly 21 `.pdf` files remain**.
+
+---
+
+### Prompt 30: Anti-AI Company Application Responses (`/avoid-ai-writing`)
+- **User Intent**: Formulate direct, human, recruiter-grade answers to job application queries for target companies without AI fluff, grounded in verified codebase realities.
+- **Actions Taken**:
+  - Loaded and enforced the `avoid-ai-writing` skill.
+  - **SigNoz (Exceptional Engineer)**:
+    - Defined company profile: Open-source observability platform (APM, traces, logs, metrics) built on Go, ClickHouse, OpenTelemetry, and React.
+    - Formulated *"One true sentence on what you want to work on there"*: *"I want to work on SigNoz's Go query service and React dashboards to make trace and log visualization fast, reliable, and responsive without freezing the browser under heavy telemetry volume."*
+    - Answered *"Anything else to share on why you are a good fit for Exceptional Engineer"*: Dropped vanity metrics ("be real"), focusing on Go + React stack alignment (MockTest365 + Pradite/Ghost AI), developer tool focus (DSA-Tracker Pro, NotebookLM-lite), and 3-person team ownership.
+  - **Composio (MTS - Product Eng & MTS - Platform Eng Python)**:
+    - Formulated *"Any other relevant information"* linking Ghost AI (DAG streaming, WebSocket rooms), DSA-Tracker Pro (17 stars, Docker Compose), Portfolio, and LeetCode.
+    - For Platform Eng (Python), highlighted NotebookLM-lite (Python 3.12, FastAPI, SQLite WAL, FTS5, Pytest), multi-stage Docker builds, and CI pipelines.
+  - **Sarvam AI (Frontend UI Engineer)**:
+    - Answered *"Why do you want to work at Sarvam AI?"* focusing on the technical frontend challenges of generative AI: streaming tokens without UI thread freezing, cancellation tokens on user interrupt, and Indic typography without layout shifts.
+
+---
+
+### Prompt 31: Master Single-Page Cover Letter PDF Compilation
+- **User Intent**: Generate a dedicated folder consisting **exclusively of single-page PDF cover letters** for all 21 roles, audited with `/avoid-ai-writing`.
+- **Actions Taken**:
+  - Authored master cover letter generator `scratch/build_cover_letters.py`.
+  - Drafted 21 tailored, human, unpretentious cover letters tailored to each company/role (Rubrik, Plane, CynLr, Cursor, Sarvam AI, SigNoz, PostHog, Supabase, Resend, etc.).
+  - Rendered PDFs via headless Chrome into [`D:\NotebookLM lite\cover-letters\`](file:///D:/NotebookLM%20lite/cover-letters/).
+  - Verified via PyMuPDF: **21 / 21 cover letters are strictly 1 page**.
+  - Verified directory contents: **strictly 21 `.pdf` files, zero excess non-PDF files**.
+
+---
+
+### Prompt 32: Deep-Tech Application Responses (CynLr & SpaceX/xAI)
+- **User Intent**: Answer complex open-ended application questions for CynLr Robotics and SpaceX/xAI using `/avoid-ai-writing` and role-specific resumes.
+- **Actions Taken**:
+  - **CynLr (Robotics / Algorithms / Web)**:
+    - Answered 3 application queries using [Rajat_Sharma_CynLr_Web_Developer.pdf](file:///D:/NotebookLM%20lite/resumes-v3/Rajat_Sharma_CynLr_Web_Developer.pdf):
+      1. Current work walkthrough (Pradite 3-person team, Monaco Editor token streaming, cancellation tokens, memory leak fixes).
+      2. Skills & interests fit (real-time WebSockets in Ghost AI, 60fps canvas rendering, algorithmic discipline with 160+ DSA problems).
+      3. Why CynLr (building web interfaces that connect with physical robotic arms and machine vision in Bengaluru vs. typical CRUD apps).
+  - **SpaceX / xAI (New Grad Software Engineer - Grok / Cloud Agents / Cursor)**:
+    - Answered *"Share an exceptional technical project or product feature you've built or worked on that best demonstrates your technical capabilities"* using [Rajat_Sharma_Cursor_Forward_Deployed.pdf](file:///D:/NotebookLM%20lite/resumes-v3/Rajat_Sharma_Cursor_Forward_Deployed.pdf).
+    - Detailed the **In-Browser Code Editor with Token-Streaming & Instant Cancellation (Pradite)**:
+      - Addressed core problem: runaway inference compute on interrupt and UI thread starvation during token streaming.
+      - Explained architectural solution: `requestAnimationFrame` token-stream parser, client-side cancellation tokens severing active WebSockets immediately on keystrokes/interrupts, and memory subscriber leak fixes.
+      - Linked public code reference: **Ghost AI** ([GitHub](https://github.com/RajatSharma404/ghost-ai) / [Live App](https://ghost-ai-omega-ten.vercel.app)).
+
