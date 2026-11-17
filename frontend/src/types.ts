@@ -64,6 +64,17 @@ export interface Notebook {
   note_count: number;
 }
 
+export type UserMode = 'simple' | 'scholar';
+
+export interface SampleNotebookInfo {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  icon: string;
+  topics: string[];
+}
+
 export interface Source {
   id: SourceId;
   notebook_id: NotebookId;

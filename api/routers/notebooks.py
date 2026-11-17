@@ -10,9 +10,31 @@ from sqlalchemy.orm import Session
 
 from core.database import get_db
 from core.models import Note, Notebook, Source, utcnow
-from core.schemas import NotebookCreate, NotebookResponse, NotebookUpdate
+from core.samples import AVAILABLE_SAMPLES, create_sample_notebook
+from core.schemas import (
+    NotebookCreate,
+    NotebookResponse,
+    NotebookUpdate,
+    SampleNotebookInfo,
+)
 
 router = APIRouter(prefix="/notebooks", tags=["Notebooks"])
+
+@router.get("/samples", response_model=list[SampleNotebookInfo])
+def get_sample_notebooks():
+    """Returns curated starter sample notebooks for frictionless exploration."""
+    return AVAILABLE_SAMPLES
+
+@router.post("/samples/{sample_id}", response_model=NotebookResponse, status_code=status.HTTP_201_CREATED)
+def load_sample_notebook(sample_id: str, db: Session = Depends(get_db)):
+    """Initializes and returns a rich pre-indexed sample notebook."""
+    valid_ids = {s.id for s in AVAILABLE_SAMPLES}
+    if sample_id not in valid_ids:
+        raise HTTPException(
+            status_code=404,
+            detail=f"Sample '{sample_id}' not found. Available samples: {', '.join(valid_ids)}"
+        )
+    return create_sample_notebook(sample_id, db)
 
 @router.get("", response_model=list[NotebookResponse])
 def list_notebooks(db: Session = Depends(get_db)):

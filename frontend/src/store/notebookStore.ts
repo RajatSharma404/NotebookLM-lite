@@ -58,6 +58,7 @@ export interface NotebookStoreState {
   fetchNotebooks: () => Promise<void>;
   selectNotebook: (id: NotebookId) => Promise<void>;
   createNotebook: (title?: string) => Promise<Notebook>;
+  loadSampleNotebook: (sampleId: string) => Promise<Notebook>;
   renameNotebook: (id: NotebookId, title: string) => Promise<void>;
   deleteNotebook: (id: NotebookId) => Promise<void>;
 
@@ -187,6 +188,16 @@ export const useNotebookStore = create<NotebookStoreState>()(
         const newNotebook = await api.createNotebook(title);
         set((state) => ({
           notebooks: [newNotebook, ...state.notebooks],
+          activeNotebookId: newNotebook.id
+        }));
+        await get().selectNotebook(newNotebook.id);
+        return newNotebook;
+      },
+
+      loadSampleNotebook: async (sampleId: string) => {
+        const newNotebook = await api.loadSampleNotebook(sampleId);
+        set((state) => ({
+          notebooks: [newNotebook, ...state.notebooks.filter((nb) => nb.id !== newNotebook.id)],
           activeNotebookId: newNotebook.id
         }));
         await get().selectNotebook(newNotebook.id);

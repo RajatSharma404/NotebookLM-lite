@@ -24,7 +24,8 @@ import {
   asMessageId,
   asNoteId,
   asArtifactId,
-  toArtifactKind
+  toArtifactKind,
+  SampleNotebookInfo
 } from '../types';
 
 const INITIAL_NOTEBOOK_ID = asNotebookId('nb_mock_001');
@@ -110,6 +111,32 @@ let mockArtifacts: StudioArtifact[] = [
 ];
 
 export const mockApiClient = {
+  async getSamples(): Promise<SampleNotebookInfo[]> {
+    return [
+      {
+        id: 'biology-dna',
+        title: 'Biology 101: Cellular Respiration & DNA',
+        description: 'ATP synthesis and molecular genetics.',
+        category: 'Life Sciences',
+        icon: 'Dna',
+        topics: ['ATP', 'DNA']
+      }
+    ];
+  },
+
+  async loadSampleNotebook(sampleId: string): Promise<Notebook> {
+    const nb: Notebook = {
+      id: asNotebookId(`nb_sample_${sampleId}`),
+      title: sampleId === 'biology-dna' ? 'Biology 101: Cellular Respiration & DNA' : 'Sample Research Notebook',
+      source_count: 1,
+      note_count: 2,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString()
+    };
+    mockNotebooks.push(nb);
+    return nb;
+  },
+
   async getNotebooks(): Promise<Notebook[]> {
     return [...mockNotebooks];
   },

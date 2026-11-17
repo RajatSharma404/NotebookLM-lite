@@ -5,34 +5,45 @@
 
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
+import { UserMode } from '../types';
 
 export type AppTheme = 'dark' | 'light';
 
 export interface UiPrefsState {
   theme: AppTheme;
+  userMode: UserMode;
   sourcesCollapsed: boolean;
   studioCollapsed: boolean;
   selectedModel: string;
   selectedProvider: string;
+  isInstallable: boolean;
+  installPromptEvent: any;
 
   // Actions
   setTheme: (theme: AppTheme) => void;
   toggleTheme: () => void;
+  setUserMode: (mode: UserMode) => void;
+  toggleUserMode: () => void;
   setSourcesCollapsed: (collapsed: boolean) => void;
   toggleSourcesCollapsed: () => void;
   setStudioCollapsed: (collapsed: boolean) => void;
   toggleStudioCollapsed: () => void;
   setSelectedModel: (model: string, provider?: string) => void;
+  setInstallPromptEvent: (event: any) => void;
+  promptInstall: () => Promise<boolean>;
 }
 
 export const useUiPrefsStore = create<UiPrefsState>()(
   persist(
     (set, get) => ({
       theme: 'dark',
+      userMode: 'simple',
       sourcesCollapsed: false,
       studioCollapsed: false,
       selectedModel: 'gemini-1.5-flash',
       selectedProvider: 'gemini',
+      isInstallable: false,
+      installPromptEvent: null,
 
       setTheme: (theme: AppTheme) => {
         document.documentElement.setAttribute('data-theme', theme);
@@ -44,6 +55,11 @@ export const useUiPrefsStore = create<UiPrefsState>()(
         document.documentElement.setAttribute('data-theme', nextTheme);
         set({ theme: nextTheme });
       },
+
+      setUserMode: (userMode: UserMode) => set({ userMode }),
+
+      toggleUserMode: () =>
+        set((state) => ({ userMode: state.userMode === 'simple' ? 'scholar' : 'simple' })),
 
       setSourcesCollapsed: (collapsed: boolean) => set({ sourcesCollapsed: collapsed }),
 
@@ -57,26 +73,51 @@ export const useUiPrefsStore = create<UiPrefsState>()(
         set((state) => ({
           selectedModel: model,
           selectedProvider: provider || state.selectedProvider
-        }))
+        })),
+
+      setInstallPromptEvent: (event: any) => set({ installPromptEvent: event, isInstallable: Boolean(event) }),
+
+      promptInstall: async () => {
+        const promptEvent = get().installPromptEvent;
+        if (!promptEvent) return false;
+        try {
+          promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          if (choice?.outcome === 'accepted') {
+            set({ installPromptEvent: null, isInstallable: false });
+            return true;
+          }
+        } catch {
+          // ignore prompt error
+        }
+        return false;
+      }
     }),
     {
       name: 'notebooklm_ui_prefs',
-      version: 2,
+      version: 3,
       storage: createJSONStorage(() => localStorage),
+      partialize: (state) => ({
+        theme: state.theme,
+        userMode: state.userMode,
+        sourcesCollapsed: state.sourcesCollapsed,
+        studioCollapsed: state.studioCollapsed,
+        selectedModel: state.selectedModel,
+        selectedProvider: state.selectedProvider
+      }),
       migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState || {}) as Partial<UiPrefsState>;
-        if (version < 2) {
-          // Migration from version 1: Ensure theme is valid
-          return {
-            ...state,
-            theme: state.theme === 'light' ? 'light' : 'dark',
-            sourcesCollapsed: Boolean(state.sourcesCollapsed),
-            studioCollapsed: Boolean(state.studioCollapsed),
-            selectedModel: state.selectedModel || 'gemini-1.5-flash',
-            selectedProvider: state.selectedProvider || 'gemini'
-          } as UiPrefsState;
-        }
-        return state as UiPrefsState;
+        return {
+          ...state,
+          theme: state.theme === 'light' ? 'light' : 'dark',
+          userMode: state.userMode === 'scholar' ? 'scholar' : 'simple',
+          sourcesCollapsed: Boolean(state.sourcesCollapsed),
+          studioCollapsed: Boolean(state.studioCollapsed),
+          selectedModel: state.selectedModel || 'gemini-1.5-flash',
+          selectedProvider: state.selectedProvider || 'gemini',
+          isInstallable: false,
+          installPromptEvent: null
+        } as UiPrefsState;
       },
       onRehydrateStorage: () => (state) => {
         if (state?.theme) {
@@ -86,3 +127,12 @@ export const useUiPrefsStore = create<UiPrefsState>()(
     }
   )
 );
+
+// Global beforeinstallprompt listener
+if (typeof window !== 'undefined') {
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    useUiPrefsStore.getState().setInstallPromptEvent(e);
+  });
+}
+

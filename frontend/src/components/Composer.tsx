@@ -4,8 +4,9 @@
 // ============================================================================
 
 import React, { useState, useRef, useEffect, KeyboardEvent } from 'react';
-import { ArrowUp, Square } from 'lucide-react';
+import { ArrowUp, Square, Mic, MicOff } from 'lucide-react';
 import { formatTokens } from '../utils/text';
+import { useUiPrefsStore } from '../store/uiPrefsStore';
 
 export interface ComposerProps {
   onSend: (text: string) => void;
@@ -26,7 +27,61 @@ export function Composer({
 }: ComposerProps) {
   const [draft, setDraft] = useState('');
   const [isFocused, setIsFocused] = useState(false);
+  const [isListening, setIsListening] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const recognitionRef = useRef<any>(null);
+
+  const { userMode } = useUiPrefsStore();
+
+  const toggleSpeechRecognition = () => {
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      alert('Speech recognition is supported in Chrome, Edge, and Safari.');
+      return;
+    }
+
+    try {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = false;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+
+      recognition.onstart = () => {
+        setIsListening(true);
+      };
+
+      recognition.onresult = (event: any) => {
+        let transcript = '';
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          transcript += event.results[i][0].transcript;
+        }
+        if (transcript) {
+          setDraft((prev) => (prev ? `${prev} ${transcript.trim()}` : transcript.trim()));
+        }
+      };
+
+      recognition.onerror = () => {
+        setIsListening(false);
+      };
+
+      recognition.onend = () => {
+        setIsListening(false);
+      };
+
+      recognitionRef.current = recognition;
+      recognition.start();
+    } catch {
+      setIsListening(false);
+    }
+  };
 
   // Auto-grow textarea 1 to 8 rows
   useEffect(() => {
@@ -113,6 +168,33 @@ export function Composer({
             }}
           />
 
+          {/* Speech-to-Text Voice Input Button */}
+          <button
+            type="button"
+            onClick={toggleSpeechRecognition}
+            aria-label={isListening ? 'Stop voice recording' : 'Start voice speech input'}
+            title={isListening ? 'Listening... click to stop' : 'Voice input (Speech-to-text)'}
+            style={{
+              width: '32px',
+              height: '32px',
+              minWidth: '32px',
+              borderRadius: 'var(--radius-1)',
+              border: '1px solid',
+              borderColor: isListening ? 'var(--accent)' : 'var(--line)',
+              backgroundColor: isListening ? 'var(--accent)' : 'transparent',
+              color: isListening ? 'var(--accent-ink)' : 'var(--text-2)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              cursor: 'pointer',
+              transition: 'all var(--dur-1) var(--ease-out)',
+              marginBottom: '4px',
+              animation: isListening ? 'pulse 1s infinite' : 'none'
+            }}
+          >
+            {isListening ? <MicOff size={14} /> : <Mic size={14} />}
+          </button>
+
           {/* Send / Stop Button */}
           <button
             type="button"
@@ -184,8 +266,9 @@ export function Composer({
               aria-hidden="true"
             />
             <span>
-              {activeSourcesCount} {activeSourcesCount === 1 ? 'source' : 'sources'} in context /{' '}
-              {formatTokens(totalTokens)} tokens
+              {userMode === 'simple'
+                ? `${activeSourcesCount} ${activeSourcesCount === 1 ? 'source' : 'sources'} active • Factual grounding active`
+                : `${activeSourcesCount} ${activeSourcesCount === 1 ? 'source' : 'sources'} in context / ${formatTokens(totalTokens)} tokens`}
             </span>
           </div>
 

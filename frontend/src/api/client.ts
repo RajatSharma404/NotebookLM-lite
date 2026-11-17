@@ -26,7 +26,8 @@ import {
   asArtifactId,
   toArtifactKind,
   AppError,
-  createAppError
+  createAppError,
+  SampleNotebookInfo
 } from '../types';
 import { consumeSSEStream } from './sse';
 
@@ -72,6 +73,31 @@ export const apiClient = {
   // --------------------------------------------------------------------------
   // Notebooks
   // --------------------------------------------------------------------------
+  async getSamples(): Promise<SampleNotebookInfo[]> {
+    return request<SampleNotebookInfo[]>('/notebooks/samples');
+  },
+
+  async loadSampleNotebook(sampleId: string): Promise<Notebook> {
+    const raw = await request<{
+      id: string;
+      title: string;
+      created_at: string;
+      updated_at: string;
+      source_count?: number;
+      note_count?: number;
+    }>(`/notebooks/samples/${sampleId}`, {
+      method: 'POST'
+    });
+    return {
+      id: asNotebookId(raw.id),
+      title: raw.title,
+      created_at: raw.created_at,
+      updated_at: raw.updated_at,
+      source_count: raw.source_count ?? 0,
+      note_count: raw.note_count ?? 0
+    };
+  },
+
   async getNotebooks(): Promise<Notebook[]> {
     const raw = await request<Array<{
       id: string;

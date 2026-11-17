@@ -112,4 +112,37 @@ describe('useUiPrefsStore migration and actions', () => {
     store.toggleStudioCollapsed();
     expect(useUiPrefsStore.getState().studioCollapsed).toBe(true);
   });
+
+  it('toggles userMode between simple and scholar', () => {
+    const store = useUiPrefsStore.getState();
+    store.setUserMode('simple');
+    expect(useUiPrefsStore.getState().userMode).toBe('simple');
+
+    store.toggleUserMode();
+    expect(useUiPrefsStore.getState().userMode).toBe('scholar');
+
+    store.toggleUserMode();
+    expect(useUiPrefsStore.getState().userMode).toBe('simple');
+  });
+
+  it('handles PWA install prompt state', async () => {
+    const store = useUiPrefsStore.getState();
+    expect(store.isInstallable).toBe(false);
+
+    let promptCalled = false;
+    const fakePromptEvent = {
+      prompt: () => {
+        promptCalled = true;
+      },
+      userChoice: Promise.resolve({ outcome: 'accepted' })
+    };
+
+    store.setInstallPromptEvent(fakePromptEvent);
+    expect(useUiPrefsStore.getState().isInstallable).toBe(true);
+
+    const outcome = await useUiPrefsStore.getState().promptInstall();
+    expect(outcome).toBe(true);
+    expect(promptCalled).toBe(true);
+    expect(useUiPrefsStore.getState().isInstallable).toBe(false);
+  });
 });

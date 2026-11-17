@@ -10,7 +10,7 @@ import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
 import { Popover } from './ui/Popover';
 import { Tooltip } from './ui/Tooltip';
-import { Sun, Moon, Check, Plus, Trash2, Edit2, Download, ChevronDown } from 'lucide-react';
+import { Sun, Moon, Check, Plus, Trash2, Edit2, Download, ChevronDown, Sparkles, GraduationCap, Dna, Cpu, Landmark } from 'lucide-react';
 import { asNotebookId, NotebookId } from '../types';
 
 export const AVAILABLE_MODELS = [
@@ -31,6 +31,7 @@ export function Header({ onExportClick }: HeaderProps) {
     activeNotebookId,
     selectNotebook,
     createNotebook,
+    loadSampleNotebook,
     renameNotebook,
     deleteNotebook
   } = useNotebookStore();
@@ -38,6 +39,10 @@ export function Header({ onExportClick }: HeaderProps) {
   const {
     theme,
     toggleTheme,
+    userMode,
+    setUserMode,
+    isInstallable,
+    promptInstall,
     selectedModel,
     setSelectedModel
   } = useUiPrefsStore();
@@ -361,6 +366,96 @@ export function Header({ onExportClick }: HeaderProps) {
                     );
                   })}
                 </div>
+
+                {/* 1-Click Starter Samples */}
+                <div style={{ borderTop: '1px solid var(--line)', paddingTop: 'var(--space-2)' }}>
+                  <div
+                    className="font-mono"
+                    style={{
+                      fontSize: '11px',
+                      color: 'var(--text-3)',
+                      textTransform: 'uppercase',
+                      padding: '0 var(--space-3) 6px var(--space-3)',
+                      letterSpacing: '0.05em'
+                    }}
+                  >
+                    Explore Starter Notebooks
+                  </div>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                    <button
+                      onClick={async () => {
+                        await loadSampleNotebook('biology-dna');
+                        close();
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 'var(--space-2)',
+                        padding: '6px var(--space-3)',
+                        borderRadius: 'var(--radius-1)',
+                        border: 'none',
+                        background: 'none',
+                        color: 'var(--text-1)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        fontSize: '13px'
+                      }}
+                    >
+                      <Dna size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        Biology 101: Cellular & DNA
+                      </div>
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await loadSampleNotebook('ai-transformers');
+                        close();
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 'var(--space-2)',
+                        padding: '6px var(--space-3)',
+                        borderRadius: 'var(--radius-1)',
+                        border: 'none',
+                        background: 'none',
+                        color: 'var(--text-1)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        fontSize: '13px'
+                      }}
+                    >
+                      <Cpu size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        AI Foundations: Transformers
+                      </div>
+                    </button>
+                    <button
+                      onClick={async () => {
+                        await loadSampleNotebook('world-history');
+                        close();
+                      }}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 'var(--space-2)',
+                        padding: '6px var(--space-3)',
+                        borderRadius: 'var(--radius-1)',
+                        border: 'none',
+                        background: 'none',
+                        color: 'var(--text-1)',
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        fontSize: '13px'
+                      }}
+                    >
+                      <Landmark size={14} style={{ color: 'var(--accent)', flexShrink: 0 }} />
+                      <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        World History: Industrial Era
+                      </div>
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </Popover>
@@ -369,6 +464,78 @@ export function Header({ onExportClick }: HeaderProps) {
 
       {/* Right Section: Model Selector, Theme Toggle, Export Button */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+        {/* Simple vs Scholar Mode Toggle */}
+        <Tooltip content={userMode === 'simple' ? 'Simple Mode: Clean, approachable language. Click to switch to Scholar Mode.' : 'Scholar Mode: Deep technical telemetry, token counts & chunk inspection. Click to switch to Simple Mode.'}>
+          <div
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              backgroundColor: 'var(--bg-1)',
+              border: '1px solid var(--line)',
+              borderRadius: 'var(--radius-1)',
+              padding: '2px',
+              height: '32px'
+            }}
+          >
+            <button
+              onClick={() => setUserMode('simple')}
+              style={{
+                padding: '3px 8px',
+                fontSize: '11px',
+                fontWeight: userMode === 'simple' ? 600 : 400,
+                backgroundColor: userMode === 'simple' ? 'var(--accent)' : 'transparent',
+                color: userMode === 'simple' ? 'var(--accent-ink)' : 'var(--text-2)',
+                borderRadius: '4px',
+                border: 'none',
+                cursor: 'pointer',
+                transition: 'all var(--dur-1) var(--ease-out)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}
+              className="font-mono"
+            >
+              <Sparkles size={11} />
+              Simple
+            </button>
+            <button
+              onClick={() => setUserMode('scholar')}
+              style={{
+                padding: '3px 8px',
+                fontSize: '11px',
+                fontWeight: userMode === 'scholar' ? 600 : 400,
+                backgroundColor: userMode === 'scholar' ? 'var(--accent)' : 'transparent',
+                color: userMode === 'scholar' ? 'var(--accent-ink)' : 'var(--text-2)',
+                borderRadius: '4px',
+                border: 'none',
+                cursor: 'pointer',
+                transition: 'all var(--dur-1) var(--ease-out)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '4px'
+              }}
+              className="font-mono"
+            >
+              <GraduationCap size={11} />
+              Scholar
+            </button>
+          </div>
+        </Tooltip>
+
+        {/* PWA Install Button */}
+        {isInstallable && (
+          <Tooltip content="Install NotebookLM as a native desktop or mobile app">
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<Download size={13} />}
+              onClick={promptInstall}
+            >
+              Install App
+            </Button>
+          </Tooltip>
+        )}
+
         {/* Model Selector Popover */}
         <Popover
           align="right"

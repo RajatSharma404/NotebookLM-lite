@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline — NotebookLM-lite</title>
+  <style>
+    :root {
+      --bg: #0C0C0B;
+      --card-bg: #131311;
+      --border: rgba(242, 238, 226, 0.12);
+      --text-1: #F2EEE2;
+      --text-2: #8E8B82;
+      --accent: #D6FF3F;
+      --accent-ink: #0C0C0B;
+      --font-display: "Instrument Serif", Georgia, serif;
+      --font-ui: "Hanken Grotesk", -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", monospace;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #F4F0E4;
+        --card-bg: #FFFFFF;
+        --border: rgba(20, 20, 15, 0.12);
+        --text-1: #14140F;
+        --text-2: #6E6B62;
+        --accent: #2A4810;
+        --accent-ink: #FFFFFF;
+      }
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      color: var(--text-1);
+      font-family: var(--font-ui);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      padding: 24px;
+    }
+    .card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 40px;
+      max-width: 480px;
+      text-align: center;
+      box-shadow: 0 16px 32px rgba(0,0,0,0.2);
+    }
+    .icon {
+      margin-bottom: 20px;
+      display: inline-block;
+    }
+    h1 {
+      font-family: var(--font-display);
+      font-size: 32px;
+      font-weight: 400;
+      margin-bottom: 12px;
+      letter-spacing: -0.01em;
+    }
+    p {
+      color: var(--text-2);
+      font-size: 14px;
+      line-height: 1.6;
+      margin-bottom: 24px;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-2);
+      background: rgba(142, 139, 130, 0.1);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      margin-bottom: 24px;
+    }
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #E57373;
+    }
+    button {
+      background-color: var(--accent);
+      color: var(--accent-ink);
+      font-family: var(--font-mono);
+      font-weight: 600;
+      font-size: 13px;
+      border: none;
+      padding: 10px 24px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    button:hover {
+      transform: translateY(-1px);
+      opacity: 0.95;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="icon">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="12" cy="12" r="9" stroke-dasharray="2 3"/>
+        <line x1="2" y1="2" x2="22" y2="22"/>
+      </svg>
+    </div>
+    <div class="status-badge">
+      <span class="status-dot"></span>
+      <span>No Internet Connection</span>
+    </div>
+    <h1>You are currently offline</h1>
+    <p>
+      NotebookLM-lite is cached and ready. Once you reconnect to your local server or network, your notebooks and research will sync automatically.
+    </p>
+    <button onclick="window.location.reload()">Retry Connection</button>
+  </div>
+</body>
+</html>

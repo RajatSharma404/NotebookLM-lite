@@ -10,6 +10,14 @@ class NotebookBase(BaseModel):
 class NotebookCreate(NotebookBase):
     pass
 
+class SampleNotebookInfo(BaseModel):
+    id: str
+    title: str
+    description: str
+    category: str
+    icon: str
+    topics: list[str] = Field(default_factory=list)
+
 class NotebookUpdate(BaseModel):
     title: str | None = Field(None, max_length=255)
 
