@@ -1,3 +1,5 @@
+import json
+
 from sqlalchemy.orm import Session
 
 from core.ingest.pipeline import IngestionPipeline
@@ -139,9 +141,11 @@ def create_sample_notebook(sample_id: str, db: Session) -> NotebookResponse:
             ("ATP Yield Summary", "- Glycolysis: 2 ATP (net) + 2 NADH\n- Krebs Cycle: 2 ATP/GTP + 6 NADH + 2 FADH2\n- Oxidative Phosphorylation: ~26-28 ATP\n- Total: ~30-32 ATP per glucose molecule."),
             ("Key Replication Enzymes", "1. Helicase: Unwinds DNA double helix\n2. Single-Stranded Binding Proteins (SSB): Stabilize unwound strands\n3. Topoisomerase: Relieves torsional strain\n4. DNA Polymerase III: Primary 5'->3' synthesis\n5. Ligase: Seals Okazaki fragments on lagging strand")
         ]
-        artifact_type = "study_guide"
-        artifact_title = "Study Guide: Cellular Respiration & DNA Synthesis"
-        artifact_content = """# Study Guide: Cellular Respiration & Molecular Genetics
+        artifacts_list = [
+            {
+                "type": "study_guide",
+                "title": "Study Guide: Cellular Respiration & DNA Synthesis",
+                "content_markdown": """# Study Guide: Cellular Respiration & Molecular Genetics
 
 ## Core Concepts
 - **Cellular Respiration Equation**: $C_6H_{12}O_6 + 6 O_2 \\rightarrow 6 CO_2 + 6 H_2O + 30-32\\text{ ATP}$
@@ -153,7 +157,98 @@ def create_sample_notebook(sample_id: str, db: Session) -> NotebookResponse:
    - *Answer:* Molecular oxygen ($O_2$), which is reduced to water ($H_2O$).
 2. **Why does the lagging strand require discontinuous synthesis?**
    - *Answer:* DNA Polymerase III can only synthesize in the 5' to 3' direction. As the replication fork opens, the lagging strand template runs 5' to 3', requiring backward synthesis in Okazaki fragments.
-"""
+""",
+                "content_json": None
+            },
+            {
+                "type": "flashcards",
+                "title": "Active Recall: Bioenergetics & DNA Deck",
+                "content_markdown": "# Study Flashcards: Bioenergetics & DNA Deck\n\nHigh-yield active recall flashcard deck.",
+                "content_json": json.dumps([
+                    {
+                        "id": "bio_fc_1",
+                        "front": "What is the net ATP yield produced solely during glycolysis?",
+                        "back": "Glycolysis yields a net surplus of 2 ATP (via substrate-level phosphorylation) and 2 NADH per glucose molecule.",
+                        "tag": "Glycolysis",
+                        "source_citation": "Cellular Respiration Overview, Section 2"
+                    },
+                    {
+                        "id": "bio_fc_2",
+                        "front": "What role does ATP Synthase play in oxidative phosphorylation?",
+                        "back": "ATP Synthase operates as a molecular rotary turbine, utilizing the electrochemical proton gradient across the inner mitochondrial membrane to phosphorylate ADP into ATP.",
+                        "tag": "Bioenergetics",
+                        "source_citation": "Cellular Respiration Overview, Section 4"
+                    },
+                    {
+                        "id": "bio_fc_3",
+                        "front": "What are Chargaff's rules regarding DNA base pairing?",
+                        "back": "Adenine pairs strictly with Thymine via two hydrogen bonds (A = T), and Guanine pairs strictly with Cytosine via three hydrogen bonds (G = C).",
+                        "tag": "Genetics",
+                        "source_citation": "Cellular Respiration Overview, Section 5"
+                    },
+                    {
+                        "id": "bio_fc_4",
+                        "front": "Why is the lagging strand synthesized in Okazaki fragments instead of continuously?",
+                        "back": "DNA Polymerase III can only synthesize in the 5' to 3' direction. As the replication fork opens, the lagging strand template runs 5' to 3', requiring discontinuous backward synthesis.",
+                        "tag": "Replication",
+                        "source_citation": "Cellular Respiration Overview, Section 5"
+                    },
+                    {
+                        "id": "bio_fc_5",
+                        "front": "What enzyme relieves upstream torsional strain during DNA unwinding?",
+                        "back": "Topoisomerase relieves torsional twisting strain upstream of the replication fork as DNA Helicase unwinds the double helix.",
+                        "tag": "Enzymology",
+                        "source_citation": "Cellular Respiration Overview, Section 5"
+                    }
+                ])
+            },
+            {
+                "type": "quiz",
+                "title": "Practice Quiz: Cellular Respiration Assessment",
+                "content_markdown": "# Practice Quiz: Cellular Respiration\n\nInteractive comprehension assessment.",
+                "content_json": json.dumps([
+                    {
+                        "id": "bio_q_1",
+                        "question": "Which molecule acts as the terminal electron acceptor in aerobic cellular respiration?",
+                        "options": [
+                            "NAD+",
+                            "Molecular Oxygen (O2)",
+                            "Pyruvate",
+                            "Carbon Dioxide (CO2)"
+                        ],
+                        "correct_index": 1,
+                        "explanation": "In oxidative phosphorylation, electrons travel down the electron transport chain to molecular oxygen, reducing it to water.",
+                        "source_quote": "As electrons travel down the gradient toward molecular oxygen (the terminal electron acceptor), protons (H+) are pumped..."
+                    },
+                    {
+                        "id": "bio_q_2",
+                        "question": "How many hydrogen bonds form between Guanine and Cytosine in double-stranded DNA?",
+                        "options": [
+                            "1 hydrogen bond",
+                            "2 hydrogen bonds",
+                            "3 hydrogen bonds",
+                            "4 ionic bonds"
+                        ],
+                        "correct_index": 2,
+                        "explanation": "Under Chargaff's base pairing rules, G-C pairs are stabilized by three hydrogen bonds, while A-T pairs have two.",
+                        "source_quote": "Guanine pairs strictly with Cytosine through three hydrogen bonds (G = C)."
+                    },
+                    {
+                        "id": "bio_q_3",
+                        "question": "Which enzyme seals Okazaki fragments on the lagging strand during DNA replication?",
+                        "options": [
+                            "DNA Helicase",
+                            "DNA Ligase",
+                            "RNA Primase",
+                            "Topoisomerase"
+                        ],
+                        "correct_index": 1,
+                        "explanation": "DNA Ligase catalyzes the formation of phosphodiester bonds, sealing the nicks between Okazaki fragments after RNA primers are excised.",
+                        "source_quote": "...discontinuously in short segments called Okazaki fragments, which are subsequently sealed by DNA Ligase..."
+                    }
+                ])
+            }
+        ]
         sample_q = "How does oxidative phosphorylation generate ATP from NADH and FADH2?"
         sample_a = (
             "Oxidative phosphorylation generates the majority of cellular ATP (~26 to 28 ATP) through the "
@@ -171,9 +266,11 @@ def create_sample_notebook(sample_id: str, db: Session) -> NotebookResponse:
             ("Scaled Dot-Product Equation", "Attention(Q, K, V) = softmax((Q * K^T) / sqrt(d_k)) * V\n\nThe 1/sqrt(d_k) factor prevents softmax gradient saturation for high dimensions."),
             ("Why Multi-Head Attention?", "Permits the network to attend to multiple representation subspaces simultaneously (e.g., syntax, coreference, long-range context) rather than averaging everything into a single distribution.")
         ]
-        artifact_type = "briefing_doc"
-        artifact_title = "Executive Briefing: Transformer Architectures"
-        artifact_content = """# Executive Briefing: The Transformer Paradigm
+        artifacts_list = [
+            {
+                "type": "briefing_doc",
+                "title": "Executive Briefing: Transformer Architectures",
+                "content_markdown": """# Executive Briefing: The Transformer Paradigm
 
 ## Core Finding
 The Transformer architecture superseded Recurrent Neural Networks by eliminating sequential recurrence, unlocking massive parallel training on modern GPU clusters.
@@ -182,7 +279,71 @@ The Transformer architecture superseded Recurrent Neural Networks by eliminating
 - **Scaled Dot-Product Attention**: Mathematically projects similarity between queries and keys to aggregate relevant value vectors.
 - **Rotary / Positional Encodings**: Resolves the permutation invariance of self-attention by injecting sequence coordinate information.
 - **Skip Connections & LayerNorm**: Enables training networks hundreds of layers deep without vanishing gradients.
-"""
+""",
+                "content_json": None
+            },
+            {
+                "type": "flashcards",
+                "title": "Active Recall: Transformer Principles Deck",
+                "content_markdown": "# Study Flashcards: Transformer Principles\n\nHigh-yield active recall flashcard deck.",
+                "content_json": json.dumps([
+                    {
+                        "id": "ai_fc_1",
+                        "front": "What is the primary formula for Scaled Dot-Product Attention?",
+                        "back": "Attention(Q, K, V) = softmax((Q * K^T) / sqrt(d_k)) * V",
+                        "tag": "Attention",
+                        "source_citation": "Transformer Architectures, Section 2"
+                    },
+                    {
+                        "id": "ai_fc_2",
+                        "front": "Why is the scaling factor 1 / sqrt(d_k) crucial in self-attention?",
+                        "back": "It prevents the dot products from growing excessively large in high dimensions, which would push the softmax into regions with vanishingly small gradients.",
+                        "tag": "Math",
+                        "source_citation": "Transformer Architectures, Section 2"
+                    },
+                    {
+                        "id": "ai_fc_3",
+                        "front": "Why do Transformers require positional encodings?",
+                        "back": "Because the self-attention operation is permutation-invariant (treats inputs as an unordered set), sequence coordinate information must be explicitly added.",
+                        "tag": "Architecture",
+                        "source_citation": "Transformer Architectures, Section 4"
+                    }
+                ])
+            },
+            {
+                "type": "quiz",
+                "title": "Practice Quiz: Attention & Transformers",
+                "content_markdown": "# Practice Quiz: Transformers\n\nInteractive comprehension assessment.",
+                "content_json": json.dumps([
+                    {
+                        "id": "ai_q_1",
+                        "question": "What primary limitation of RNNs does the Transformer architecture solve?",
+                        "options": [
+                            "Excessive parameter count in dense layers",
+                            "Sequential computation bottleneck prohibiting parallelization across tokens",
+                            "Inability to handle vocabulary sizes greater than 10,000",
+                            "Over-reliance on positional encodings"
+                        ],
+                        "correct_index": 1,
+                        "explanation": "RNNs require computing state h_t sequentially from h_{t-1}, preventing GPU parallelization. Transformers eliminate recurrence in favor of parallel self-attention.",
+                        "source_quote": "These architectures suffer from an inherent sequential computational bottleneck: hidden state h_t strictly depends on prior hidden state h_{t-1}."
+                    },
+                    {
+                        "id": "ai_q_2",
+                        "question": "In Scaled Dot-Product Attention, what does the query matrix Q interact with to compute attention weights?",
+                        "options": [
+                            "Values matrix V",
+                            "Keys matrix K transposed",
+                            "Residual skip connection",
+                            "LayerNorm output"
+                        ],
+                        "correct_index": 1,
+                        "explanation": "Attention weights are computed by taking the dot product of Q with K^T, scaled by 1/sqrt(d_k), followed by softmax.",
+                        "source_quote": "Attention(Q, K, V) = softmax((Q * K^T) / sqrt(d_k)) * V"
+                    }
+                ])
+            }
+        ]
         sample_q = "Why did Transformers replace Recurrent Neural Networks (RNNs) for sequence modeling?"
         sample_a = (
             "Transformers replaced RNNs primarily because RNNs possess an inherent sequential computational bottleneck: "
@@ -198,9 +359,11 @@ The Transformer architecture superseded Recurrent Neural Networks by eliminating
             ("Timeline of British Inventions", "- 1733: Flying Shuttle (John Kay)\n- 1764: Spinning Jenny (James Hargreaves)\n- 1769: Water Frame (Richard Arkwright)\n- 1776: Commercial Watt Steam Engine"),
             ("Socioeconomic Shifts", "Centralization of labor into factories led to rapid urbanization in Manchester and Leeds, triggering the Factory Acts of 1833.")
         ]
-        artifact_type = "timeline"
-        artifact_title = "Chronology of the First Industrial Revolution"
-        artifact_content = """# Chronology of Key Industrial Breakthroughs
+        artifacts_list = [
+            {
+                "type": "timeline",
+                "title": "Chronology of the First Industrial Revolution",
+                "content_markdown": """# Chronology of Key Industrial Breakthroughs
 
 - **1712**: Thomas Newcomen builds first atmospheric steam engine for mine drainage.
 - **1733**: John Kay patents Flying Shuttle.
@@ -209,7 +372,31 @@ The Transformer architecture superseded Recurrent Neural Networks by eliminating
 - **1779**: Samuel Crompton develops Spinning Mule.
 - **1811-1816**: Luddite movement protests textile automation.
 - **1833**: British Factory Act establishes child labor safety limits.
-"""
+""",
+                "content_json": None
+            },
+            {
+                "type": "flashcards",
+                "title": "Active Recall: Industrial Inventions Deck",
+                "content_markdown": "# Study Flashcards: Industrial Era Inventions\n\nHigh-yield active recall flashcard deck.",
+                "content_json": json.dumps([
+                    {
+                        "id": "hist_fc_1",
+                        "front": "What key improvement did James Watt make to the steam engine?",
+                        "back": "Watt added the separate condenser, cutting fuel consumption by over 75% and enabling rotary motion to power factory machinery.",
+                        "tag": "Inventions",
+                        "source_citation": "Industrial Revolution Overview, Section 3"
+                    },
+                    {
+                        "id": "hist_fc_2",
+                        "front": "What was the significance of Richard Arkwright's 1769 Water Frame?",
+                        "back": "It used waterwheels to spin strong cotton threads and required centralized factory housing, marking the transition to the modern factory system.",
+                        "tag": "Textiles",
+                        "source_citation": "Industrial Revolution Overview, Section 2"
+                    }
+                ])
+            }
+        ]
         sample_q = "How did James Watt's improvements to the steam engine revolutionize factory production?"
         sample_a = (
             "While earlier engines like Thomas Newcomen's were limited to pumping water from mines, James Watt's "
@@ -241,17 +428,19 @@ The Transformer architecture superseded Recurrent Neural Networks by eliminating
         )
         db.add(note)
 
-    # 4. Create Studio Artifact
-    artifact = StudioArtifact(
-        notebook_id=notebook.id,
-        artifact_type=artifact_type,
-        title=artifact_title,
-        content_markdown=artifact_content,
-        chunks_total=len(source.chunks),
-        chunks_used=len(source.chunks),
-        sources_used=1
-    )
-    db.add(artifact)
+    # 4. Create Studio Artifacts
+    for art_info in artifacts_list:
+        artifact = StudioArtifact(
+            notebook_id=notebook.id,
+            artifact_type=art_info["type"],
+            title=art_info["title"],
+            content_json=art_info.get("content_json"),
+            content_markdown=art_info["content_markdown"],
+            chunks_total=len(source.chunks),
+            chunks_used=len(source.chunks),
+            sources_used=1
+        )
+        db.add(artifact)
 
     # 5. Create Sample Chat Thread with Grounded Citations
     thread = ChatThread(

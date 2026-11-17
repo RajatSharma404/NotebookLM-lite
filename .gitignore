@@ -60,3 +60,4 @@ storage/*.db*
 *.swo
 .DS_Store
 Thumbs.db
+/JOB

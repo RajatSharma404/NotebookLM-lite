@@ -67,3 +67,24 @@ async def test_audio_overview_podcast_generation(db_session, populated_notebook)
         StudioArtifact.notebook_id == populated_notebook.id
     ).all()
     assert len(artifacts) >= 1
+
+@pytest.mark.asyncio
+async def test_flashcards_and_quiz_generation(db_session, populated_notebook):
+    """Verify Flashcards and Quiz studio artifact generation."""
+    flashcards = await StudioGenerator.generate_artifact(
+        notebook_id=populated_notebook.id,
+        artifact_type="flashcards",
+        db=db_session
+    )
+    assert flashcards.id is not None
+    assert flashcards.artifact_type == "flashcards"
+    assert "Flashcards" in flashcards.title
+
+    quiz = await StudioGenerator.generate_artifact(
+        notebook_id=populated_notebook.id,
+        artifact_type="quiz",
+        db=db_session
+    )
+    assert quiz.id is not None
+    assert quiz.artifact_type == "quiz"
+    assert "Quiz" in quiz.title

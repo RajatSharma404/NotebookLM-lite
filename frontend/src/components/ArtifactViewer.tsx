@@ -4,11 +4,13 @@
 // ============================================================================
 
 import React, { useState, useEffect, useRef } from 'react';
-import { StudioArtifact } from '../types';
+import { StudioArtifact, FlashcardItem, QuizQuestion } from '../types';
 import { MarkdownRenderer } from './MarkdownRenderer';
+import { FlashcardDeck } from './FlashcardDeck';
+import { QuizViewer } from './QuizViewer';
 import { Button } from './ui/Button';
 import { IconButton } from './ui/IconButton';
-import { X, Copy, Download, Bookmark, Check } from 'lucide-react';
+import { X, Copy, Download, Bookmark, Check, Printer, Sparkles, FileText } from 'lucide-react';
 
 export interface ArtifactViewerProps {
   artifact: StudioArtifact;
@@ -28,6 +30,52 @@ export function ArtifactViewer({
   const [copied, setCopied] = useState(false);
   const [saved, setSaved] = useState(false);
   const modalRef = useRef<HTMLDivElement>(null);
+
+  // Check if content_json contains valid flashcards or quiz items
+  let parsedFlashcards: FlashcardItem[] | null = null;
+  let parsedQuiz: QuizQuestion[] | null = null;
+
+  if (artifact.content_json) {
+    try {
+      const data = JSON.parse(artifact.content_json);
+      if (Array.isArray(data) && data.length > 0) {
+        if ('front' in data[0] && 'back' in data[0]) {
+          parsedFlashcards = data;
+        } else if ('question' in data[0] && 'options' in data[0]) {
+          parsedQuiz = data;
+        }
+      }
+    } catch {
+      // ignore parse error
+    }
+  }
+
+  // Fallback regex parse if JSON is inside markdown code block
+  if (!parsedFlashcards && !parsedQuiz && artifact.content_markdown) {
+    const jsonMatch = artifact.content_markdown.match(/```(?:json)?\s*(\[[\s\S]*?\])\s*```/);
+    if (jsonMatch) {
+      try {
+        const data = JSON.parse(jsonMatch[1]);
+        if (Array.isArray(data) && data.length > 0) {
+          if ('front' in data[0] && 'back' in data[0]) {
+            parsedFlashcards = data;
+          } else if ('question' in data[0] && 'options' in data[0]) {
+            parsedQuiz = data;
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  const [viewFormat, setViewFormat] = useState<'interactive' | 'markdown'>(
+    parsedFlashcards || parsedQuiz ? 'interactive' : 'markdown'
+  );
+
+  useEffect(() => {
+    setViewFormat(parsedFlashcards || parsedQuiz ? 'interactive' : 'markdown');
+  }, [artifact.id]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -141,6 +189,65 @@ export function ArtifactViewer({
           </span>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+            {(parsedFlashcards || parsedQuiz) && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  backgroundColor: 'var(--bg-0)',
+                  border: '1px solid var(--line)',
+                  borderRadius: 'var(--radius-1)',
+                  padding: '2px',
+                  marginRight: 'var(--space-2)'
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setViewFormat('interactive')}
+                  style={{
+                    padding: '3px 8px',
+                    fontSize: '11px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    backgroundColor: viewFormat === 'interactive' ? 'var(--accent)' : 'transparent',
+                    color: viewFormat === 'interactive' ? 'var(--accent-ink)' : 'var(--text-2)',
+                    fontWeight: viewFormat === 'interactive' ? 600 : 400
+                  }}
+                  className="font-mono"
+                >
+                  Interactive
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewFormat('markdown')}
+                  style={{
+                    padding: '3px 8px',
+                    fontSize: '11px',
+                    borderRadius: '4px',
+                    border: 'none',
+                    cursor: 'pointer',
+                    backgroundColor: viewFormat === 'markdown' ? 'var(--accent)' : 'transparent',
+                    color: viewFormat === 'markdown' ? 'var(--accent-ink)' : 'var(--text-2)',
+                    fontWeight: viewFormat === 'markdown' ? 600 : 400
+                  }}
+                  className="font-mono"
+                >
+                  Markdown
+                </button>
+              </div>
+            )}
+
+            <Button
+              size="sm"
+              variant="secondary"
+              leftIcon={<Printer size={12} />}
+              onClick={() => window.print()}
+              title="Print formatted classroom handout or exam"
+            >
+              Print
+            </Button>
+
             <Button
               size="sm"
               variant="secondary"
@@ -223,10 +330,16 @@ export function ArtifactViewer({
             <span>Grounded Corpus Synthesis</span>
           </div>
 
-          {/* Formatted Markdown Body */}
-          <div style={{ color: 'var(--text-1)', fontSize: '15px', lineHeight: '1.65' }}>
-            <MarkdownRenderer content={content} citations={[]} />
-          </div>
+          {/* Conditional View: Interactive Flashcards, Quiz, or Formatted Markdown Body */}
+          {viewFormat === 'interactive' && parsedFlashcards ? (
+            <FlashcardDeck cards={parsedFlashcards} title={artifact.title} />
+          ) : viewFormat === 'interactive' && parsedQuiz ? (
+            <QuizViewer questions={parsedQuiz} title={artifact.title} />
+          ) : (
+            <div style={{ color: 'var(--text-1)', fontSize: '15px', lineHeight: '1.65' }}>
+              <MarkdownRenderer content={content} citations={[]} />
+            </div>
+          )}
         </div>
       </div>
     </div>

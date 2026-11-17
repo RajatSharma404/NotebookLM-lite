@@ -23,7 +23,16 @@ def test_grounding_prompt_structure():
 @pytest.mark.eval
 def test_studio_prompts_structure():
     """Validates that all studio prompt types exist and maintain markdown structure."""
-    expected_types = {"study_guide", "briefing_doc", "faq", "timeline"}
+    expected_types = {
+        "study_guide",
+        "briefing_doc",
+        "faq",
+        "timeline",
+        "flashcards",
+        "quiz",
+        "lesson_plan",
+        "exam_handout",
+    }
     assert set(STUDIO_PROMPTS_V1.keys()) == expected_types
 
     for p_type, template in STUDIO_PROMPTS_V1.items():

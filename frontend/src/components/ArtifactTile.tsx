@@ -69,6 +69,43 @@ function ArtifactGlyph({ type }: { type: BackendArtifactType }) {
           <line x1="11" y1="18" x2="21" y2="18" strokeLinecap="round" />
         </svg>
       );
+    case 'flashcards':
+      // Overlapping flip cards
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={strokeColor} strokeWidth="1.5">
+          <rect x="7" y="7" width="14" height="14" rx="2" strokeWidth="1.5" />
+          <path d="M4 17V4a1 1 0 0 1 1-1h13" strokeLinecap="round" />
+          <path d="M11 14l2 2 4-4" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'quiz':
+      // Assessment check / list
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={strokeColor} strokeWidth="1.5">
+          <circle cx="12" cy="12" r="9" strokeWidth="1.5" />
+          <path d="M9 12l2 2 4-4" stroke="var(--accent)" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case 'lesson_plan':
+      // Structured curriculum blueprint
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={strokeColor} strokeWidth="1.5">
+          <rect x="3" y="3" width="18" height="18" rx="2" strokeWidth="1.5" />
+          <line x1="3" y1="9" x2="21" y2="9" strokeWidth="1.5" />
+          <line x1="9" y1="9" x2="9" y2="21" strokeWidth="1.5" />
+          <circle cx="6" cy="6" r="1" fill="var(--accent)" />
+        </svg>
+      );
+    case 'exam_handout':
+      // Printable assessment sheet
+      return (
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={strokeColor} strokeWidth="1.5">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" strokeWidth="1.5" />
+          <polyline points="14 2 14 8 20 8" strokeWidth="1.5" />
+          <line x1="16" y1="13" x2="8" y2="13" strokeLinecap="round" />
+          <line x1="16" y1="17" x2="8" y2="17" strokeLinecap="round" />
+        </svg>
+      );
     default:
       return null;
   }

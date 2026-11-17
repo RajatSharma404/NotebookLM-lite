@@ -31,14 +31,34 @@ const ARTIFACT_TILES_CONFIG: Array<{
   subtitle: string;
 }> = [
   {
+    type: 'flashcards',
+    title: 'Flashcards',
+    subtitle: '3D active recall spaced repetition'
+  },
+  {
+    type: 'quiz',
+    title: 'Practice Quiz',
+    subtitle: 'Interactive assessment with answer keys'
+  },
+  {
     type: 'study_guide',
     title: 'Study Guide',
-    subtitle: 'Key concepts, quizzes & takeaways'
+    subtitle: 'Key concepts, formulas & takeaways'
+  },
+  {
+    type: 'lesson_plan',
+    title: 'Lesson Plan',
+    subtitle: '45-min curriculum for educators'
   },
   {
     type: 'briefing_doc',
     title: 'Briefing Doc',
     subtitle: 'Executive synthesis & core claims'
+  },
+  {
+    type: 'exam_handout',
+    title: 'Exam Handout',
+    subtitle: 'Printable test sheet with rubric'
   },
   {
     type: 'faq',
@@ -71,6 +91,10 @@ export function StudioPanel({
     briefing_doc: 'idle',
     faq: 'idle',
     timeline: 'idle',
+    flashcards: 'idle',
+    quiz: 'idle',
+    lesson_plan: 'idle',
+    exam_handout: 'idle',
     audio_overview: 'idle'
   });
 

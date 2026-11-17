@@ -278,3 +278,55 @@ button:disabled,
   }
 }
 
+/* ==========================================================================
+   PRINT STYLESHEET (Classroom Worksheets, Exams & Study Handouts)
+   ========================================================================== */
+@media print {
+  body, html {
+    background: #FFFFFF !important;
+    color: #111111 !important;
+    font-size: 12pt !important;
+  }
+
+  header,
+  .app-panes-layout,
+  aside,
+  button,
+  .header-model-selector,
+  .app-noise-overlay,
+  [role="banner"] {
+    display: none !important;
+  }
+
+  [role="dialog"][data-modal-open="true"] {
+    position: static !important;
+    background: transparent !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  [role="dialog"] > div {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
+    border: none !important;
+    background: #FFFFFF !important;
+    color: #111111 !important;
+  }
+
+  .page-break {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+
+  h1, h2, h3 {
+    color: #000000 !important;
+    page-break-after: avoid !important;
+  }
+
+  blockquote {
+    border-left: 2px solid #666666 !important;
+    color: #333333 !important;
+  }
+}
+

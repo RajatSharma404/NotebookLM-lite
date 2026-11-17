@@ -159,6 +159,10 @@ export type ArtifactKind =
   | 'briefing'
   | 'faq-glossary'
   | 'timeline'
+  | 'flashcards'
+  | 'quiz'
+  | 'lesson-plan'
+  | 'exam-handout'
   | 'audio-overview';
 
 export type BackendArtifactType =
@@ -166,7 +170,28 @@ export type BackendArtifactType =
   | 'briefing_doc'
   | 'faq'
   | 'timeline'
+  | 'flashcards'
+  | 'quiz'
+  | 'lesson_plan'
+  | 'exam_handout'
   | 'audio_overview';
+
+export interface FlashcardItem {
+  id: string;
+  front: string;
+  back: string;
+  tag?: string;
+  source_citation?: string;
+}
+
+export interface QuizQuestion {
+  id: string;
+  question: string;
+  options: string[];
+  correct_index: number;
+  explanation: string;
+  source_quote?: string;
+}
 
 export interface StudioArtifact {
   id: ArtifactId;
@@ -212,6 +237,14 @@ export function toArtifactKind(type: BackendArtifactType | string): ArtifactKind
       return 'faq-glossary';
     case 'timeline':
       return 'timeline';
+    case 'flashcards':
+      return 'flashcards';
+    case 'quiz':
+      return 'quiz';
+    case 'lesson_plan':
+      return 'lesson-plan';
+    case 'exam_handout':
+      return 'exam-handout';
     case 'audio_overview':
       return 'audio-overview';
     default:
@@ -229,6 +262,14 @@ export function toBackendArtifactType(kind: ArtifactKind): BackendArtifactType {
       return 'faq';
     case 'timeline':
       return 'timeline';
+    case 'flashcards':
+      return 'flashcards';
+    case 'quiz':
+      return 'quiz';
+    case 'lesson-plan':
+      return 'lesson_plan';
+    case 'exam-handout':
+      return 'exam_handout';
     case 'audio-overview':
       return 'audio_overview';
     default: {

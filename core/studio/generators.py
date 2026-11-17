@@ -80,17 +80,36 @@ class StudioGenerator:
             tokens.append(token)
 
         generated_markdown = "".join(tokens)
+
+        # Extract structured JSON if present (for flashcards, quiz, etc.)
+        import json
+        import re
+
+        content_json = None
+        json_match = re.search(r"```(?:json)?\s*(\[[\s\S]*?\]|\{[\s\S]*?\})\s*```", generated_markdown)
+        if json_match:
+            try:
+                parsed = json.loads(json_match.group(1))
+                content_json = json.dumps(parsed)
+            except Exception:
+                content_json = None
+
         title_map = {
             "study_guide": "Comprehensive Study Guide",
             "briefing_doc": "Executive Briefing Document",
             "faq": "FAQ & Domain Glossary",
-            "timeline": "Chronological Timeline"
+            "timeline": "Chronological Timeline",
+            "flashcards": "Interactive Study Flashcards",
+            "quiz": "Practice Comprehension Quiz",
+            "lesson_plan": "Educator Lesson Plan",
+            "exam_handout": "Printable Exam Worksheet",
         }
 
         artifact = StudioArtifact(
             notebook_id=notebook_id,
             artifact_type=artifact_type,
             title=title_map.get(artifact_type, "Generated Studio Artifact"),
+            content_json=content_json,
             content_markdown=generated_markdown,
             chunks_total=len(active_chunks),
             chunks_used=min(len(active_chunks), 12),

@@ -36,6 +36,16 @@ def test_list_and_load_samples(client: TestClient):
     notes = notes_resp.json()
     assert len(notes) == 2
 
-    # 5. Verify 404 on invalid sample
+    # 5. Verify studio artifacts exist (Study Guide, Flashcards, Quiz)
+    art_resp = client.get(f"/api/notebooks/{nb_id}/studio")
+    assert art_resp.status_code == 200
+    arts = art_resp.json()
+    assert len(arts) == 3
+    art_types = [a["artifact_type"] for a in arts]
+    assert "flashcards" in art_types
+    assert "quiz" in art_types
+    assert "study_guide" in art_types
+
+    # 6. Verify 404 on invalid sample
     bad_resp = client.post("/api/notebooks/samples/non-existent-sample")
     assert bad_resp.status_code == 404
