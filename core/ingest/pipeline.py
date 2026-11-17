@@ -11,6 +11,7 @@ from core.ingest.docx_parser import DocxParser
 from core.ingest.md_parser import MarkdownParser
 from core.ingest.pdf_parser import PDFParser
 from core.models import Chunk, Source
+from core.security.injection_defense import sanitize_text
 
 
 class IngestionPipeline:
@@ -69,8 +70,9 @@ class IngestionPipeline:
         all_chunks: list[Chunk] = []
 
         for sec in sections:
+            sanitized_text = sanitize_text(sec["text"])
             raw_chunks = SemanticChunker.chunk_section(
-                text=sec["text"],
+                text=sanitized_text,
                 page_number=sec.get("page_number", 1),
                 section_title=sec.get("section", "General"),
                 heading_hierarchy=sec.get("heading_hierarchy")
@@ -156,9 +158,10 @@ class IngestionPipeline:
         if not str(dest_path).startswith(str(uploads_root)):
             raise ValueError("Path traversal attempt detected in storage destination.")
 
-        encoded_bytes = content.encode("utf-8")
+        clean_content = sanitize_text(content)
+        encoded_bytes = clean_content.encode("utf-8")
         with open(dest_path, "w", encoding="utf-8") as f:
-            f.write(content)
+            f.write(clean_content)
 
         file_size = len(encoded_bytes)
 
@@ -176,7 +179,7 @@ class IngestionPipeline:
         db.flush()
 
         raw_chunks = SemanticChunker.chunk_section(
-            text=content,
+            text=clean_content,
             page_number=1,
             section_title="Pasted Notes",
             heading_hierarchy=["Pasted Notes"]

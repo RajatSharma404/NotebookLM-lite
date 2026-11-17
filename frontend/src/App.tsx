@@ -10,6 +10,7 @@ import { CollapsedRail } from './components/CollapsedRail';
 import { ToastProvider, useToast } from './components/ui/Toast';
 import { SourcesPanel } from './components/SourcesPanel';
 import { ChatPanel } from './components/ChatPanel';
+import { ConceptGraph } from './components/ConceptGraph';
 import { StudioPanel } from './components/StudioPanel';
 import { useNotebookStore } from './store/notebookStore';
 import { useUiPrefsStore } from './store/uiPrefsStore';
@@ -18,6 +19,7 @@ import { Source, asSourceId, asNoteId } from './types';
 
 function AppContent() {
   const {
+    notebooks,
     activeNotebookId,
     fetchNotebooks,
     sources,
@@ -45,6 +47,7 @@ function AppContent() {
   } = useUiPrefsStore();
 
   const { showToast } = useToast();
+  const [centerTab, setCenterTab] = useState<'chat' | 'graph'>('chat');
 
   // Initial load
   useEffect(() => {
@@ -164,11 +167,11 @@ function AppContent() {
         )}
 
         {/* ==================================================================
-            PANE 2: Grounded Chat (Flexible, ~720px Reading Column)
+            PANE 2: Grounded Chat & Knowledge Graph Workspace
             ================================================================== */}
         <main
           role="main"
-          aria-label="Grounded Chat Workspace"
+          aria-label="Workspace"
           style={{
             flex: 1,
             height: '100%',
@@ -179,7 +182,85 @@ function AppContent() {
             flexDirection: 'column'
           }}
         >
-          <ChatPanel />
+          {/* Workspace View Mode Tab Bar */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '6px 16px',
+              borderBottom: '1px solid var(--line)',
+              backgroundColor: 'var(--bg-0)',
+              zIndex: 10
+            }}
+          >
+            <div
+              style={{
+                display: 'inline-flex',
+                backgroundColor: 'var(--bg-1)',
+                padding: '2px',
+                borderRadius: 'var(--radius-1)',
+                border: '1px solid var(--line)'
+              }}
+            >
+              <button
+                type="button"
+                onClick={() => setCenterTab('chat')}
+                style={{
+                  background: centerTab === 'chat' ? 'var(--bg-2)' : 'transparent',
+                  color: centerTab === 'chat' ? 'var(--text-1)' : 'var(--text-3)',
+                  border: 'none',
+                  borderRadius: '3px',
+                  padding: '4px 10px',
+                  fontSize: '12px',
+                  fontFamily: 'var(--font-ui)',
+                  fontWeight: centerTab === 'chat' ? 500 : 400,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>💬</span>
+                <span>Research Chat</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setCenterTab('graph')}
+                style={{
+                  background: centerTab === 'graph' ? 'var(--bg-2)' : 'transparent',
+                  color: centerTab === 'graph' ? 'var(--text-1)' : 'var(--text-3)',
+                  border: 'none',
+                  borderRadius: '3px',
+                  padding: '4px 10px',
+                  fontSize: '12px',
+                  fontFamily: 'var(--font-ui)',
+                  fontWeight: centerTab === 'graph' ? 500 : 400,
+                  cursor: 'pointer',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '5px',
+                  transition: 'all 0.15s ease'
+                }}
+              >
+                <span>🕸️</span>
+                <span>Knowledge Graph</span>
+              </button>
+            </div>
+          </div>
+
+          <div style={{ flex: 1, height: 'calc(100% - 41px)', overflow: 'hidden' }}>
+            {centerTab === 'chat' ? (
+              <ChatPanel />
+            ) : (
+              <ConceptGraph
+                sources={sources}
+                notes={notes}
+                notebookTitle={notebooks.find((n) => n.id === activeNotebookId)?.title}
+              />
+            )}
+          </div>
         </main>
 
         {/* ==================================================================
