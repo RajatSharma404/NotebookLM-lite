@@ -249,6 +249,58 @@ export const apiClient = {
     };
   },
 
+  async importUrlSource(notebookId: NotebookId, url: string, title?: string): Promise<Source> {
+    const raw = await request<{
+      id: string;
+      notebook_id: string;
+      filename: string;
+      file_type: string;
+      file_size: number;
+      token_count: number;
+      is_active: boolean;
+      created_at: string;
+    }>(`/notebooks/${notebookId}/sources/url`, {
+      method: 'POST',
+      body: JSON.stringify({ url, title })
+    });
+    return {
+      id: asSourceId(raw.id),
+      notebook_id: asNotebookId(raw.notebook_id),
+      filename: raw.filename,
+      file_type: raw.file_type,
+      file_size: raw.file_size,
+      token_count: raw.token_count,
+      is_active: raw.is_active,
+      created_at: raw.created_at
+    };
+  },
+
+  async importYouTubeSource(notebookId: NotebookId, url: string, title?: string): Promise<Source> {
+    const raw = await request<{
+      id: string;
+      notebook_id: string;
+      filename: string;
+      file_type: string;
+      file_size: number;
+      token_count: number;
+      is_active: boolean;
+      created_at: string;
+    }>(`/notebooks/${notebookId}/sources/youtube`, {
+      method: 'POST',
+      body: JSON.stringify({ url, title })
+    });
+    return {
+      id: asSourceId(raw.id),
+      notebook_id: asNotebookId(raw.notebook_id),
+      filename: raw.filename,
+      file_type: raw.file_type,
+      file_size: raw.file_size,
+      token_count: raw.token_count,
+      is_active: raw.is_active,
+      created_at: raw.created_at
+    };
+  },
+
   async toggleSource(notebookId: NotebookId, sourceId: SourceId, isActive: boolean): Promise<Source> {
     const raw = await request<{
       id: string;

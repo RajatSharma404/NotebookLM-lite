@@ -65,6 +65,8 @@ export interface NotebookStoreState {
   fetchSources: (notebookId?: NotebookId) => Promise<void>;
   uploadSource: (file: File) => Promise<Source>;
   pasteSource: (title: string, content: string) => Promise<Source>;
+  importUrlSource: (url: string, title?: string) => Promise<Source>;
+  importYouTubeSource: (url: string, title?: string) => Promise<Source>;
   toggleSourceActive: (sourceId: SourceId, isActive: boolean) => Promise<void>;
   deleteSource: (sourceId: SourceId) => Promise<void>;
   fetchSourceChunks: (sourceId: SourceId) => Promise<ChunkItem[]>;
@@ -281,6 +283,34 @@ export const useNotebookStore = create<NotebookStoreState>()(
         if (!nbId) throw new Error('No active notebook');
 
         const source = await api.pasteSource(nbId, title, content);
+        set((state) => ({
+          sources: [source, ...state.sources],
+          notebooks: state.notebooks.map((nb) =>
+            nb.id === nbId ? { ...nb, source_count: nb.source_count + 1 } : nb
+          )
+        }));
+        return source;
+      },
+
+      importUrlSource: async (url: string, title?: string) => {
+        const nbId = get().activeNotebookId;
+        if (!nbId) throw new Error('No active notebook');
+
+        const source = await api.importUrlSource(nbId, url, title);
+        set((state) => ({
+          sources: [source, ...state.sources],
+          notebooks: state.notebooks.map((nb) =>
+            nb.id === nbId ? { ...nb, source_count: nb.source_count + 1 } : nb
+          )
+        }));
+        return source;
+      },
+
+      importYouTubeSource: async (url: string, title?: string) => {
+        const nbId = get().activeNotebookId;
+        if (!nbId) throw new Error('No active notebook');
+
+        const source = await api.importYouTubeSource(nbId, url, title);
         set((state) => ({
           sources: [source, ...state.sources],
           notebooks: state.notebooks.map((nb) =>

@@ -9,7 +9,7 @@ import { SourceRow } from './SourceRow';
 import { Button } from './ui/Button';
 import { useToast } from './ui/Toast';
 import { useNotebookStore } from '../store/notebookStore';
-import { ArrowUpRight, Plus, Upload, FileText, X } from 'lucide-react';
+import { ArrowUpRight, Plus, Upload, FileText, X, Globe, Youtube } from 'lucide-react';
 
 // Code-split SourceInspector with React.lazy
 const SourceInspector = lazy(() => import('./SourceInspector'));
@@ -48,6 +48,16 @@ export function SourcesPanel({
   const [pasteTitle, setPasteTitle] = useState('');
   const [pasteContent, setPasteContent] = useState('');
   const [isSubmittingPaste, setIsSubmittingPaste] = useState(false);
+
+  const [urlModalOpen, setUrlModalOpen] = useState(false);
+  const [urlInput, setUrlInput] = useState('');
+  const [urlTitle, setUrlTitle] = useState('');
+  const [isSubmittingUrl, setIsSubmittingUrl] = useState(false);
+
+  const [ytModalOpen, setYtModalOpen] = useState(false);
+  const [ytInput, setYtInput] = useState('');
+  const [ytTitle, setYtTitle] = useState('');
+  const [isSubmittingYt, setIsSubmittingYt] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const lastInspectTriggerRef = useRef<HTMLElement | null>(null);
@@ -133,6 +143,44 @@ export function SourcesPanel({
       showToast({ message: 'Added text source to notebook' });
     } finally {
       setIsSubmittingPaste(false);
+    }
+  };
+
+  // Web URL Submit
+  const handleUrlSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!urlInput.trim()) return;
+    setIsSubmittingUrl(true);
+    try {
+      await store.importUrlSource(urlInput.trim(), urlTitle.trim() || undefined);
+      setUrlModalOpen(false);
+      setUrlInput('');
+      setUrlTitle('');
+      showToast({ message: 'Imported web article into notebook' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to import web article';
+      showToast({ message: msg });
+    } finally {
+      setIsSubmittingUrl(false);
+    }
+  };
+
+  // YouTube Submit
+  const handleYtSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!ytInput.trim()) return;
+    setIsSubmittingYt(true);
+    try {
+      await store.importYouTubeSource(ytInput.trim(), ytTitle.trim() || undefined);
+      setYtModalOpen(false);
+      setYtInput('');
+      setYtTitle('');
+      showToast({ message: 'Imported YouTube video transcript into notebook' });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Failed to import YouTube video';
+      showToast({ message: msg });
+    } finally {
+      setIsSubmittingYt(false);
     }
   };
 
@@ -231,10 +279,30 @@ export function SourcesPanel({
             variant="secondary"
             size="md"
             onClick={() => setPasteModalOpen(true)}
-            title="Paste text"
+            title="Paste text notes"
             aria-label="Paste raw text"
           >
             <FileText size={14} />
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => setUrlModalOpen(true)}
+            title="Import Web Article / URL"
+            aria-label="Import Web Article"
+          >
+            <Globe size={14} />
+          </Button>
+
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => setYtModalOpen(true)}
+            title="Import YouTube Video Transcript"
+            aria-label="Import YouTube Video"
+          >
+            <Youtube size={14} />
           </Button>
         </div>
       </div>
@@ -433,6 +501,220 @@ export function SourcesPanel({
                 </Button>
                 <Button variant="primary" type="submit" isLoading={isSubmittingPaste}>
                   Add to Context
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Web Article / URL Modal */}
+      {urlModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Import Web Article Modal"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.75)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: 'var(--space-4)'
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: 'var(--bg-1)',
+              border: '1px solid var(--line)',
+              borderRadius: 'var(--radius-2)',
+              width: '100%',
+              maxWidth: '520px',
+              padding: 'var(--space-6)',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Globe size={18} style={{ color: 'var(--accent)' }} />
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', color: 'var(--text-1)', margin: 0 }}>
+                  Import Web Article
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUrlModalOpen(false)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--text-3)',
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleUrlSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+              <div>
+                <label className="font-mono" style={{ fontSize: '12px', color: 'var(--text-3)', display: 'block', marginBottom: '4px' }}>
+                  Webpage URL *
+                </label>
+                <input
+                  type="url"
+                  required
+                  placeholder="https://en.wikipedia.org/wiki/Photosynthesis"
+                  value={urlInput}
+                  onChange={(e) => setUrlInput(e.target.value)}
+                  style={{
+                    width: '100%',
+                    backgroundColor: 'var(--bg-0)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 'var(--radius-1)',
+                    padding: '8px 10px',
+                    fontSize: '13px',
+                    color: 'var(--text-1)'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label className="font-mono" style={{ fontSize: '12px', color: 'var(--text-3)', display: 'block', marginBottom: '4px' }}>
+                  Custom Source Title (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Leave empty to auto-detect page title"
+                  value={urlTitle}
+                  onChange={(e) => setUrlTitle(e.target.value)}
+                  style={{
+                    width: '100%',
+                    backgroundColor: 'var(--bg-0)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 'var(--radius-1)',
+                    padding: '8px 10px',
+                    fontSize: '13px',
+                    color: 'var(--text-1)'
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
+                <Button variant="ghost" onClick={() => setUrlModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" type="submit" isLoading={isSubmittingUrl}>
+                  Import Article
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* YouTube Video Modal */}
+      {ytModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Import YouTube Video Modal"
+          style={{
+            position: 'fixed',
+            inset: 0,
+            backgroundColor: 'rgba(0, 0, 0, 0.75)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: 'var(--space-4)'
+          }}
+        >
+          <div
+            style={{
+              backgroundColor: 'var(--bg-1)',
+              border: '1px solid var(--line)',
+              borderRadius: 'var(--radius-2)',
+              width: '100%',
+              maxWidth: '520px',
+              padding: 'var(--space-6)',
+              boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.5)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 'var(--space-4)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Youtube size={18} style={{ color: '#FF0033' }} />
+                <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '18px', color: 'var(--text-1)', margin: 0 }}>
+                  Import YouTube Transcript
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setYtModalOpen(false)}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  color: 'var(--text-3)',
+                  cursor: 'pointer',
+                  padding: '4px'
+                }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleYtSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)' }}>
+              <div>
+                <label className="font-mono" style={{ fontSize: '12px', color: 'var(--text-3)', display: 'block', marginBottom: '4px' }}>
+                  YouTube Video / Shorts URL *
+                </label>
+                <input
+                  type="url"
+                  required
+                  placeholder="https://www.youtube.com/watch?v=..."
+                  value={ytInput}
+                  onChange={(e) => setYtInput(e.target.value)}
+                  style={{
+                    width: '100%',
+                    backgroundColor: 'var(--bg-0)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 'var(--radius-1)',
+                    padding: '8px 10px',
+                    fontSize: '13px',
+                    color: 'var(--text-1)'
+                  }}
+                />
+              </div>
+
+              <div>
+                <label className="font-mono" style={{ fontSize: '12px', color: 'var(--text-3)', display: 'block', marginBottom: '4px' }}>
+                  Custom Video Title (Optional)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Leave empty to auto-detect video title"
+                  value={ytTitle}
+                  onChange={(e) => setYtTitle(e.target.value)}
+                  style={{
+                    width: '100%',
+                    backgroundColor: 'var(--bg-0)',
+                    border: '1px solid var(--line)',
+                    borderRadius: 'var(--radius-1)',
+                    padding: '8px 10px',
+                    fontSize: '13px',
+                    color: 'var(--text-1)'
+                  }}
+                />
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 'var(--space-2)', marginTop: 'var(--space-2)' }}>
+                <Button variant="ghost" onClick={() => setYtModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button variant="primary" type="submit" isLoading={isSubmittingYt}>
+                  Import Transcript
                 </Button>
               </div>
             </form>

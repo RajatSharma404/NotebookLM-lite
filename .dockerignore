@@ -1,0 +1,22 @@
+# Docker build ignore
+.git
+.github
+.agents
+.venv
+venv
+frontend/node_modules
+frontend/dist
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+.coverage
+htmlcov
+storage/uploads/*
+storage/vector_store/*
+storage/*.db
+storage/*.db-journal
+.env.local
+extension/node_modules
+tests

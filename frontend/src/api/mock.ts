@@ -204,6 +204,38 @@ export const mockApiClient = {
     return s;
   },
 
+  async importUrlSource(notebookId: NotebookId, url: string, title?: string): Promise<Source> {
+    const defaultTitle = title || 'Imported Web Article';
+    const s: Source = {
+      id: asSourceId(`src_mock_url_${Date.now()}`),
+      notebook_id: notebookId,
+      filename: `${defaultTitle.toLowerCase().replace(/\s+/g, '_')}.web`,
+      file_type: 'web',
+      file_size: 2400,
+      token_count: 600,
+      is_active: true,
+      created_at: new Date().toISOString()
+    };
+    mockSources.push(s);
+    return s;
+  },
+
+  async importYouTubeSource(notebookId: NotebookId, url: string, title?: string): Promise<Source> {
+    const defaultTitle = title || 'Imported YouTube Video';
+    const s: Source = {
+      id: asSourceId(`src_mock_yt_${Date.now()}`),
+      notebook_id: notebookId,
+      filename: `${defaultTitle.toLowerCase().replace(/\s+/g, '_')}.youtube`,
+      file_type: 'youtube',
+      file_size: 3200,
+      token_count: 800,
+      is_active: true,
+      created_at: new Date().toISOString()
+    };
+    mockSources.push(s);
+    return s;
+  },
+
   async toggleSource(notebookId: NotebookId, sourceId: SourceId, isActive: boolean): Promise<Source> {
     const s = mockSources.find((src) => src.id === sourceId && src.notebook_id === notebookId);
     if (!s) throw new Error('Source not found');

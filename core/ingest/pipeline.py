@@ -141,14 +141,16 @@ class IngestionPipeline:
         notebook_id: str,
         title: str,
         content: str,
-        db: Session
+        db: Session,
+        file_type: str = "txt",
     ) -> Source:
         """
-        Ingests user-pasted text as a source.
+        Ingests user-pasted text, web article, or video transcript as a source.
         Stores files strictly under internally generated IDs to prevent path traversal.
         """
-        filename = f"{title}.txt" if not title.endswith(".txt") else title
-        internal_file_id = f"src_{uuid.uuid4().hex[:12]}.txt"
+        safe_ext = file_type if file_type in ["txt", "md", "web", "youtube"] else "txt"
+        filename = f"{title}.{safe_ext}" if not (title.endswith(f".{safe_ext}") or title.endswith(".txt")) else title
+        internal_file_id = f"src_{uuid.uuid4().hex[:12]}.{safe_ext}"
         dest_path = (settings.STORAGE_UPLOADS_DIR / internal_file_id).resolve()
         uploads_root = settings.STORAGE_UPLOADS_DIR.resolve()
         if not str(dest_path).startswith(str(uploads_root)):
@@ -163,7 +165,7 @@ class IngestionPipeline:
         source = Source(
             notebook_id=notebook_id,
             filename=filename,
-            file_type="txt",
+            file_type=safe_ext,
             file_size=file_size,
             file_path=str(dest_path),
             parser_version="2.0.0",

@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>NotebookLM Clipper</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <div class="header">
+    <div class="brand">
+      <span class="brand-glyph">✦</span>
+      <span class="brand-name">NotebookLM Clipper</span>
+    </div>
+    <button id="btnSettings" class="icon-btn" title="Settings">⚙️</button>
+  </div>
+
+  <div id="settingsPanel" class="settings-panel hidden">
+    <label for="inputApiUrl">API Server URL</label>
+    <div class="row">
+      <input type="text" id="inputApiUrl" placeholder="http://localhost:8000" />
+      <button id="btnSaveSettings" class="btn btn-secondary">Save</button>
+    </div>
+  </div>
+
+  <div class="content">
+    <div id="statusAlert" class="alert hidden"></div>
+
+    <div class="form-group">
+      <label for="selectNotebook">Target Notebook</label>
+      <select id="selectNotebook">
+        <option value="">Loading notebooks...</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="inputTitle">Source Title</label>
+      <input type="text" id="inputTitle" placeholder="Article or video title" />
+    </div>
+
+    <div class="clip-mode-selector">
+      <label class="radio-label">
+        <input type="radio" name="clipMode" value="url" checked />
+        <span id="labelUrlMode">🌐 Full Web Page / URL</span>
+      </label>
+      <label class="radio-label" id="selectionModeContainer">
+        <input type="radio" name="clipMode" value="selection" />
+        <span>📝 Selected Text Only</span>
+      </label>
+    </div>
+
+    <div id="selectionPreview" class="selection-preview hidden"></div>
+
+    <button id="btnClip" class="btn btn-primary">
+      <span id="clipBtnText">Clip to Notebook</span>
+      <span id="clipBtnSpinner" class="spinner hidden"></span>
+    </button>
+  </div>
+
+  <div id="successPanel" class="success-panel hidden">
+    <div class="success-icon">✓</div>
+    <h3>Clipped Successfully!</h3>
+    <p id="successMessage">Added to your notebook context.</p>
+    <button id="btnOpenNotebook" class="btn btn-secondary">Open NotebookLM</button>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

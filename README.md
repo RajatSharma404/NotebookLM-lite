@@ -140,12 +140,20 @@ NotebookLM-lite has been re-architected from the ground up across 9 rigorous eng
 - **Math & Code Rendering:** KaTeX mathematical typesetting (`trust: false` for security) and syntax-highlighted code blocks with one-click copy.
 - **Raised Surface 1 (Composer):** Auto-growing textarea (1 to 8 rows) with active focus ring, live context tokens counter, and keyboard shortcuts (`Enter` send, `Shift+Enter` newline).
 
-### 4. Generative Studio & Scalable Audio Overviews
-- **Generative Artifacts (2x2 Grid):**
+### 4. Generative Studio & Educational Suite
+- **Interactive Flashcard Decks:** Generates grounded active-recall flashcard decks from notebook sources with 3D CSS perspective card-flip, keyboard shortcuts (`Space` to flip, `ArrowRight` for next, `1/2/3` for spaced-repetition ratings `Hard/Good/Easy`), and review completion metrics.
+- **Interactive Practice Quizzes:** Multiple-choice quiz generator with instant right/wrong visual feedback, detailed grounded explanation drawers referencing source chunks, score summaries, and retry capabilities.
+- **Educator Lesson Plan Generator:** Produces structured 5E/pedagogical lesson plans with curriculum objectives, time breakdown, discussion prompts, student activities, and assessment rubrics.
+- **Printable Exam Handouts & Worksheets:** Generates classroom-ready student worksheets, complete with a clean teacher answer key and `@media print` CSS optimization for instant, crisp paper printing or PDF export.
+- **Generative Artifacts (Full 8-Tile Studio):**
   - **Study Guide:** Core concepts, review quizzes, and structured glossary terms.
   - **Briefing Document:** Executive summary, key findings, and decision matrices.
   - **FAQ & Glossary:** Technical queries, definitions, and domain jargon.
   - **Timeline:** Chronological progression of arguments, milestones, or methodologies.
+  - **Flashcards:** Spaced-repetition active recall deck.
+  - **Practice Quiz:** Self-testing multi-choice knowledge checks.
+  - **Lesson Plan:** Formatted teaching guide with objectives and timing.
+  - **Exam Handout:** Classroom-ready student worksheet.
 - **Map-Reduce Studio Generator:** Automatically partitions large corpora (>12 chunks) into parallel map tasks before reducing into unified artifacts, preventing context window overflow on multi-document notebooks.
 - **Two-Host Grounded Podcast Synthesis:** Generates natural conversational dialogue between Host 1 (Guy) and Host 2 (Jenny) grounded in the corpus.
 - **Concurrent TTS Synthesis:** Audio synthesis generates speech segments in parallel using `asyncio.gather` bounded by `asyncio.Semaphore(3)`, cutting wall time by over 50%.
@@ -153,6 +161,16 @@ NotebookLM-lite has been re-architected from the ground up across 9 rigorous eng
 - **Raised Surface 2 (Audio Player):** 52-bar canvas waveform scrubber with pointer-capture drag-to-seek, hover time tooltips, transport controls (rewind 15s, forward 15s), and speed options (0.8x, 1x, 1.2x, 1.5x).
 - **Personal Notes Workspace:** CRUD notes system with multi-note selection to synthesize new artifacts directly from user notes.
 - **Full Archive Export:** Dynamic `fflate` compression generating a `.zip` archive containing `notebook.json`, `notes/*.md`, `artifacts/*.md`, and `chat_transcript.md` with academic footnotes.
+
+### 5. Ubiquitous Ingestion & Persona Superpowers
+- **Web Article Ingestion:** Direct URL fetching (`POST /api/notebooks/{id}/sources/url`) with SSRF protection, automated title extraction, and boilerplate stripping (scripts, ads, navigations).
+- **YouTube Video Transcripts:** Direct YouTube URL ingestion (`POST /api/notebooks/{id}/sources/youtube`) extracting timestamped transcripts and video metadata.
+- **Chrome / Edge / Brave Extension:** Manifest V3 browser extension (`extension/`) for 1-click clipping of full articles, highlighted text selections, or YouTube videos directly into your active notebook.
+- **1-Click Starter Notebooks:** Pre-curated sample notebooks (Biology 101, AI Foundations, World History) for instant zero-friction exploration without staring at a blank screen.
+- **Simple vs. Scholar Mode:** Segmented toggle in the header adjusting UI complexity and prompting depth between accessible plain-language answers (Simple Mode) and rigorous academic analysis (Scholar Mode).
+- **Voice Speech-to-Text:** Live dictation button in the composer powered by the Web Speech API.
+- **Progressive Web App (PWA):** Installable desktop and mobile app with service worker caching and offline fallback.
+- **Production Containerization:** Hardened multi-stage Dockerfile (`appuser:10001`) and 1-command Docker Compose (`docker compose up --build`) with persistent volume mounts.
 
 ### 5. Async Job Infrastructure & Security Hardening
 - **In-Process Job Manager:** Background tasks run under a cooperative task manager with `asyncio.Semaphore(2)` concurrency limit, robust task reference tracking, and startup recovery of interrupted jobs.
@@ -341,7 +359,29 @@ Under load testing (`test_baseline_load.py`):
 
 ## Getting Started
 
-### Prerequisites
+### ⚡ 1-Command Docker Quickstart (Recommended)
+
+Run the complete stack (Python backend, vector database, and compiled React SPA) with a single command:
+
+```bash
+# 1. Clone repository
+git clone https://github.com/RajatSharma404/NotebookLM-lite.git
+cd NotebookLM-lite
+
+# 2. Configure your API key
+cp .env.example .env
+# Edit .env and paste your GEMINI_API_KEY (or OPENAI_API_KEY)
+
+# 3. Launch with Docker Compose
+docker compose up --build
+```
+Open **`http://localhost:8000`** in your browser. Everything is ready immediately!
+
+---
+
+### Local Development Setup
+
+#### Prerequisites
 - **Python:** 3.11 or later (Tested on Python 3.13)
 - **Node.js:** 18.0.0 or later
 - *(Optional)* Gemini API Key (recommended), OpenAI API Key, or a local [Ollama](https://ollama.ai/) instance
@@ -415,6 +455,15 @@ Under load testing (`test_baseline_load.py`):
    npm run dev
    ```
    The application will be live at `http://127.0.0.1:5173`. API requests are automatically proxied to `http://127.0.0.1:8000`.
+
+---
+
+### 3. Browser Extension Setup (Chrome / Edge / Brave)
+
+1. Open `chrome://extensions/` (or `edge://extensions/`).
+2. Toggle on **Developer mode** in the upper-right corner.
+3. Click **Load unpacked** and select the `extension/` folder.
+4. The NotebookLM Clipper (✦) appears in your toolbar. Clip web articles, highlighted text, and YouTube video transcripts straight into any notebook!
 
 ---
 

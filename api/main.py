@@ -1,11 +1,14 @@
 import os
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from starlette.responses import FileResponse
 
 from api.routers.audio import router as audio_router
 from api.routers.chat import router as chat_router
@@ -111,3 +114,23 @@ def health_check():
         "default_llm": settings.DEFAULT_LLM_PROVIDER,
         "embedding_provider": settings.EMBEDDING_PROVIDER
     }
+
+# Production SPA serving: serve built Vite assets and index.html if frontend/dist exists
+dist_dir = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+if dist_dir.exists():
+    assets_dir = dist_dir / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend_assets")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def serve_spa_app(full_path: str, request: Request):
+        if full_path.startswith("api/") or full_path == "api":
+            raise HTTPException(status_code=404, detail="Not Found")
+        target_file = dist_dir / full_path
+        if full_path and target_file.is_file():
+            return FileResponse(target_file)
+        # Serve index.html for root or browser page navigations accepting HTML
+        accept_header = request.headers.get("accept", "")
+        if "text/html" in accept_header or not full_path:
+            return FileResponse(dist_dir / "index.html")
+        raise HTTPException(status_code=404, detail="Not Found")

@@ -41,6 +41,14 @@ class SourcePasteCreate(BaseModel):
     title: str = Field(..., max_length=255)
     content: str = Field(..., min_length=1)
 
+class SourceUrlCreate(BaseModel):
+    url: str = Field(..., max_length=2048, description="Target webpage URL to ingest")
+    title: str | None = Field(None, max_length=255, description="Optional custom title for the imported article")
+
+class SourceYouTubeCreate(BaseModel):
+    url: str = Field(..., max_length=2048, description="Target YouTube video URL")
+    title: str | None = Field(None, max_length=255, description="Optional custom title for the video source")
+
 class SourceToggleRequest(BaseModel):
     is_active: bool
 

@@ -7,12 +7,15 @@ from sqlalchemy.orm import Session
 
 from core.database import get_db
 from core.ingest.pipeline import IngestionPipeline
+from core.ingest.web_parser import fetch_web_article, fetch_youtube_transcript
 from core.models import Chunk, Notebook, Source
 from core.schemas import (
     ChunkResponse,
     SourcePasteCreate,
     SourceResponse,
     SourceToggleRequest,
+    SourceUrlCreate,
+    SourceYouTubeCreate,
 )
 
 router = APIRouter(prefix="/notebooks/{notebook_id}/sources", tags=["Sources"])
@@ -87,7 +90,58 @@ def paste_source(
         notebook_id=notebook_id,
         title=payload.title,
         content=payload.content,
-        db=db
+        db=db,
+        file_type="txt",
+    )
+
+@router.post("/url", response_model=SourceResponse, status_code=status.HTTP_201_CREATED)
+def import_url_source(
+    notebook_id: str,
+    payload: SourceUrlCreate,
+    db: Session = Depends(get_db)
+):
+    nb = db.query(Notebook).filter(Notebook.id == notebook_id).first()
+    if not nb:
+        raise HTTPException(status_code=404, detail="Notebook not found")
+
+    try:
+        title, content = fetch_web_article(str(payload.url), payload.title)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Failed to fetch webpage: {e}")
+
+    return IngestionPipeline.process_pasted_text(
+        notebook_id=notebook_id,
+        title=title,
+        content=content,
+        db=db,
+        file_type="web",
+    )
+
+@router.post("/youtube", response_model=SourceResponse, status_code=status.HTTP_201_CREATED)
+def import_youtube_source(
+    notebook_id: str,
+    payload: SourceYouTubeCreate,
+    db: Session = Depends(get_db)
+):
+    nb = db.query(Notebook).filter(Notebook.id == notebook_id).first()
+    if not nb:
+        raise HTTPException(status_code=404, detail="Notebook not found")
+
+    try:
+        title, content = fetch_youtube_transcript(str(payload.url), payload.title)
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Failed to fetch YouTube transcript: {e}")
+
+    return IngestionPipeline.process_pasted_text(
+        notebook_id=notebook_id,
+        title=title,
+        content=content,
+        db=db,
+        file_type="youtube",
     )
 
 @router.patch("/{source_id}", response_model=SourceResponse)
