@@ -76,21 +76,24 @@ async def db_refresh(db: Any, instance: Any) -> None:
     if inspect.isawaitable(res):
         await res
 
-# Async Dependency for FastAPI endpoints
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
-    async with AsyncSessionLocal() as session:
-        try:
-            yield session
-        finally:
-            await session.close()
-
-# Synchronous Dependency fallback for background threads/scripts
-def get_sync_db() -> Generator[Session, None, None]:
+# Primary Dependency for FastAPI endpoints and background tasks
+def get_db() -> Generator[Session, None, None]:
     db = SessionLocal()
     try:
         yield db
     finally:
         db.close()
+
+# Synchronous Dependency alias for backwards compatibility
+get_sync_db = get_db
+
+# Asynchronous Dependency for async-native workers/endpoints
+async def get_async_db() -> AsyncGenerator[AsyncSession, None]:
+    async with AsyncSessionLocal() as session:
+        try:
+            yield session
+        finally:
+            await session.close()
 
 async def init_async_db() -> None:
     """Initializes schema asynchronously."""
@@ -99,6 +102,19 @@ async def init_async_db() -> None:
         await conn.run_sync(Base.metadata.create_all)
 
 def init_db() -> None:
-    """Initializes schema synchronously."""
+    """Initializes schema synchronously and ensures schema consistency."""
     import core.models  # noqa: F401
     Base.metadata.create_all(bind=engine)
+
+    # Auto-migrate missing SQLite columns on existing tables
+    if "sqlite" in settings.DATABASE_URL:
+        with engine.connect() as conn:
+            cursor = conn.connection.cursor()
+            cursor.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='sources'")
+            if cursor.fetchone():
+                cursor.execute("PRAGMA table_info(sources)")
+                cols = {row[1] for row in cursor.fetchall()}
+                if "canonical_text" not in cols:
+                    cursor.execute("ALTER TABLE sources ADD COLUMN canonical_text TEXT")
+                    conn.connection.commit()
+            cursor.close()
