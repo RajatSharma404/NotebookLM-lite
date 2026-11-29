@@ -9,6 +9,23 @@ import { UserMode } from '../types';
 
 export type AppTheme = 'dark' | 'light';
 
+export interface BeforeInstallPromptEvent {
+  readonly platforms?: string[];
+  readonly userChoice: Promise<{
+    outcome: 'accepted' | 'dismissed' | string;
+    platform?: string;
+  }>;
+  prompt: () => Promise<void> | void;
+}
+
+function isBeforeInstallPromptEvent(event: Event): event is Event & BeforeInstallPromptEvent {
+  return (
+    'prompt' in event &&
+    typeof (event as { prompt?: unknown }).prompt === 'function' &&
+    'userChoice' in event
+  );
+}
+
 export interface UiPrefsState {
   theme: AppTheme;
   userMode: UserMode;
@@ -17,7 +34,7 @@ export interface UiPrefsState {
   selectedModel: string;
   selectedProvider: string;
   isInstallable: boolean;
-  installPromptEvent: any;
+  installPromptEvent: BeforeInstallPromptEvent | null;
 
   // Actions
   setTheme: (theme: AppTheme) => void;
@@ -29,7 +46,7 @@ export interface UiPrefsState {
   setStudioCollapsed: (collapsed: boolean) => void;
   toggleStudioCollapsed: () => void;
   setSelectedModel: (model: string, provider?: string) => void;
-  setInstallPromptEvent: (event: any) => void;
+  setInstallPromptEvent: (event: BeforeInstallPromptEvent | null) => void;
   promptInstall: () => Promise<boolean>;
 }
 
@@ -75,7 +92,8 @@ export const useUiPrefsStore = create<UiPrefsState>()(
           selectedProvider: provider || state.selectedProvider
         })),
 
-      setInstallPromptEvent: (event: any) => set({ installPromptEvent: event, isInstallable: Boolean(event) }),
+      setInstallPromptEvent: (event: BeforeInstallPromptEvent | null) =>
+        set({ installPromptEvent: event, isInstallable: Boolean(event) }),
 
       promptInstall: async () => {
         const promptEvent = get().installPromptEvent;
@@ -130,9 +148,11 @@ export const useUiPrefsStore = create<UiPrefsState>()(
 
 // Global beforeinstallprompt listener
 if (typeof window !== 'undefined') {
-  window.addEventListener('beforeinstallprompt', (e) => {
+  window.addEventListener('beforeinstallprompt', (e: Event) => {
     e.preventDefault();
-    useUiPrefsStore.getState().setInstallPromptEvent(e);
+    if (isBeforeInstallPromptEvent(e)) {
+      useUiPrefsStore.getState().setInstallPromptEvent(e);
+    }
   });
 }
 

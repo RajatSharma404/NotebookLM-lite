@@ -34,8 +34,12 @@ class FTS5IndexManager:
 
     @staticmethod
     def sync_chunk(db: Session, chunk_id: str, notebook_id: str, source_id: str, content: str) -> None:
-        """Inserts or replaces a chunk in the FTS5 table."""
+        """Inserts or replaces a chunk in the FTS5 table without duplicating chunk_id."""
         try:
+            db.execute(
+                text("DELETE FROM chunks_fts WHERE chunk_id = :chunk_id"),
+                {"chunk_id": chunk_id},
+            )
             db.execute(
                 text(
                     """
@@ -50,11 +54,15 @@ class FTS5IndexManager:
 
     @staticmethod
     def sync_chunks_batch(db: Session, chunks_data: list[dict[str, Any]]) -> None:
-        """Batches chunk insertions into FTS5."""
+        """Batches chunk insertions into FTS5, replacing any existing rows for each chunk_id."""
         if not chunks_data:
             return
         try:
             for c in chunks_data:
+                db.execute(
+                    text("DELETE FROM chunks_fts WHERE chunk_id = :chunk_id"),
+                    {"chunk_id": c["id"]},
+                )
                 db.execute(
                     text(
                         """
@@ -102,7 +110,10 @@ class FTS5IndexManager:
         Executes native SQLite FTS5 BM25 search.
         Returns: list of (chunk_id, bm25_relevance_score) tuples ordered descending by relevance.
         """
-        if not query or not query.strip():
+        if not query or not query.strip() or top_k <= 0:
+            return []
+
+        if active_source_ids is not None and len(active_source_ids) == 0:
             return []
 
         # Sanitize query into alphanumeric tokens
@@ -114,41 +125,40 @@ class FTS5IndexManager:
         match_query = " OR ".join(f'"{t}"' for t in tokens[:12])
 
         try:
-            # Query FTS5 table with bm25() ranking
-            sql = """
+            params: dict[str, Any] = {
+                "notebook_id": notebook_id,
+                "match_query": match_query,
+                "limit": top_k,
+            }
+            source_filter_sql = ""
+            if active_source_ids is not None:
+                unique_sources = list(dict.fromkeys(active_source_ids))
+                placeholders = []
+                for idx, sid in enumerate(unique_sources):
+                    param_name = f"src_{idx}"
+                    placeholders.append(f":{param_name}")
+                    params[param_name] = sid
+                source_filter_sql = f" AND source_id IN ({', '.join(placeholders)})"
+
+            # Query FTS5 table with bm25() ranking and active source scoping before LIMIT
+            sql = f"""
                 SELECT chunk_id, source_id, bm25(chunks_fts) as rank
                 FROM chunks_fts
                 WHERE notebook_id = :notebook_id
+                  {source_filter_sql}
                   AND chunks_fts MATCH :match_query
                 ORDER BY rank ASC
                 LIMIT :limit
             """
-            rows = db.execute(
-                text(sql),
-                {
-                    "notebook_id": notebook_id,
-                    "match_query": match_query,
-                    "limit": top_k * 2
-                }
-            ).fetchall()
+            rows = db.execute(text(sql), params).fetchall()
 
             results: list[tuple[str, float]] = []
-            allowed_sources = set(active_source_ids) if active_source_ids is not None else None
-
             for row in rows:
                 chk_id = row[0]
-                src_id = row[1]
                 fts_rank = float(row[2])
-
-                if allowed_sources is not None and src_id not in allowed_sources:
-                    continue
-
                 # In SQLite FTS5 bm25(), more negative = stronger match. Invert to positive relevance:
                 relevance = -fts_rank
                 results.append((chk_id, relevance))
-
-                if len(results) >= top_k:
-                    break
 
             return results
         except Exception as e:

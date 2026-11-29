@@ -7,6 +7,7 @@
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
     <meta name="theme-color" content="#0C0C0B" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="NotebookLM" />
@@ -34,17 +35,6 @@
           document.documentElement.setAttribute('data-theme', 'dark');
         }
       })();
-    </script>
-    <script>
-      if ('serviceWorker' in navigator && window.location.protocol.startsWith('http')) {
-        window.addEventListener('load', function() {
-          navigator.serviceWorker.register('/sw.js').then(function(reg) {
-            console.log('[PWA] ServiceWorker registered with scope:', reg.scope);
-          }).catch(function(err) {
-            console.warn('[PWA] ServiceWorker registration failed:', err);
-          });
-        });
-      }
     </script>
   </head>
   <body>

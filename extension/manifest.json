@@ -5,8 +5,7 @@
   "description": "Clip web articles, research notes, and YouTube lectures directly into NotebookLM-lite notebooks.",
   "permissions": [
     "activeTab",
-    "storage",
-    "scripting"
+    "storage"
   ],
   "action": {
     "default_popup": "popup/popup.html",

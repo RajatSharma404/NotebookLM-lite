@@ -112,7 +112,31 @@ def handle_list_tools(req_id: Any) -> dict[str, Any]:
     }
 
 
+class InvalidParamsError(ValueError):
+    """Raised when MCP tool or JSON-RPC parameters fail validation."""
+
+
+def _require_non_empty_str(args: dict[str, Any], key: str) -> str:
+    val = args.get(key)
+    if not isinstance(val, str) or not val.strip():
+        raise InvalidParamsError(f"'{key}' must be a non-empty string.")
+    return val.strip()
+
+
+def _parse_limit(raw_limit: Any, default: int, min_val: int = 1, max_val: int = 50) -> int:
+    if raw_limit is None:
+        return default
+    if isinstance(raw_limit, bool) or not isinstance(raw_limit, int):
+        raise InvalidParamsError("'limit' must be an integer.")
+    return max(min_val, min(max_val, raw_limit))
+
+
 def call_tool(name: str, args: dict[str, Any], db: Session | None = None) -> Any:
+    if not isinstance(name, str) or not name.strip():
+        raise InvalidParamsError("Tool 'name' must be a non-empty string.")
+    if not isinstance(args, dict):
+        raise InvalidParamsError("'arguments' must be an object.")
+
     own_db = False
     if db is None:
         db = SessionLocal()
@@ -135,33 +159,23 @@ def call_tool(name: str, args: dict[str, Any], db: Session | None = None) -> Any
             return result
 
         elif name == "search_notebook":
-            nb_id = args.get("notebook_id")
-            query = args.get("query", "")
-            limit = int(args.get("limit", 6))
+            nb_id = _require_non_empty_str(args, "notebook_id")
+            query = _require_non_empty_str(args, "query")
+            limit = _parse_limit(args.get("limit"), default=6)
 
-            if not nb_id or not query:
-                raise ValueError("Both 'notebook_id' and 'query' are required.")
-
-            results = HybridRetriever.retrieve_relevant_chunks(
+            context_str, citations = HybridRetriever.retrieve(
                 query=query,
                 notebook_id=nb_id,
                 db=db,
-                limit=limit,
+                top_k=limit,
             )
-            return [
-                {
-                    "chunk_id": r.chunk_id,
-                    "source_id": r.source_id,
-                    "section_title": r.section_title,
-                    "page_number": r.page_number,
-                    "score": round(r.score, 4),
-                    "content": r.content,
-                }
-                for r in results
-            ]
+            return {
+                "context": context_str,
+                "citations": citations,
+            }
 
         elif name == "get_notebook_sources":
-            nb_id = args.get("notebook_id")
+            nb_id = _require_non_empty_str(args, "notebook_id")
             sources = db.query(Source).filter(Source.notebook_id == nb_id).order_by(Source.created_at.desc()).all()
             return [
                 {
@@ -171,14 +185,14 @@ def call_tool(name: str, args: dict[str, Any], db: Session | None = None) -> Any
                     "token_count": s.token_count,
                     "file_size": s.file_size,
                     "is_active": s.is_active,
-                    "created_at": s.created_at.isoformat(),
+                    "created_at": s.created_at.isoformat() if s.created_at else "",
                 }
                 for s in sources
             ]
 
         elif name == "get_source_chunks":
-            src_id = args.get("source_id")
-            limit = int(args.get("limit", 20))
+            src_id = _require_non_empty_str(args, "source_id")
+            limit = _parse_limit(args.get("limit"), default=20)
             chunks = (
                 db.query(Chunk)
                 .filter(Chunk.source_id == src_id)
@@ -197,14 +211,14 @@ def call_tool(name: str, args: dict[str, Any], db: Session | None = None) -> Any
             ]
 
         elif name == "list_notes":
-            nb_id = args.get("notebook_id")
+            nb_id = _require_non_empty_str(args, "notebook_id")
             notes = db.query(Note).filter(Note.notebook_id == nb_id).order_by(Note.created_at.desc()).all()
             return [
                 {
                     "id": n.id,
                     "title": n.title,
                     "content": n.content,
-                    "created_at": n.created_at.isoformat(),
+                    "created_at": n.created_at.isoformat() if n.created_at else "",
                 }
                 for n in notes
             ]
@@ -217,8 +231,16 @@ def call_tool(name: str, args: dict[str, Any], db: Session | None = None) -> Any
 
 
 def handle_call_tool(req_id: Any, params: dict[str, Any], db: Session | None = None) -> dict[str, Any]:
+    if not isinstance(params, dict):
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": {"code": -32602, "message": "Invalid params: 'params' must be an object"},
+        }
+
     tool_name = params.get("name", "")
-    args = params.get("arguments", {})
+    raw_args = params.get("arguments", {})
+    args = {} if raw_args is None else raw_args
 
     try:
         content_result = call_tool(tool_name, args, db=db)
@@ -234,6 +256,12 @@ def handle_call_tool(req_id: Any, params: dict[str, Any], db: Session | None = N
                 ],
                 "isError": False,
             },
+        }
+    except InvalidParamsError as e:
+        return {
+            "jsonrpc": "2.0",
+            "id": req_id,
+            "error": {"code": -32602, "message": f"Invalid params: {e}"},
         }
     except Exception as e:
         logger.error(f"Tool execution failed for '{tool_name}': {e}")
@@ -275,9 +303,39 @@ def run_stdio_server():
             sys.stdout.flush()
             continue
 
+        if not isinstance(req, dict):
+            err_resp = {
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32600, "message": "Invalid Request"},
+            }
+            sys.stdout.write(json.dumps(err_resp) + "\n")
+            sys.stdout.flush()
+            continue
+
         req_id = req.get("id")
         method = req.get("method")
-        params = req.get("params", {})
+        if not isinstance(method, str) or not method:
+            err_resp = {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32600, "message": "Invalid Request: 'method' must be a non-empty string"},
+            }
+            sys.stdout.write(json.dumps(err_resp) + "\n")
+            sys.stdout.flush()
+            continue
+
+        raw_params = req.get("params", {})
+        params = {} if raw_params is None else raw_params
+        if not isinstance(params, dict):
+            err_resp = {
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32602, "message": "Invalid params: 'params' must be an object"},
+            }
+            sys.stdout.write(json.dumps(err_resp) + "\n")
+            sys.stdout.flush()
+            continue
 
         if method == "initialize":
             resp = handle_initialize(req_id)

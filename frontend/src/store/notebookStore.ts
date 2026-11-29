@@ -20,6 +20,7 @@ import {
   ArtifactId,
   BackendArtifactType,
   Citation,
+  CitationItem,
   AsyncState,
   asNotebookId,
   asMessageId,
@@ -30,6 +31,17 @@ import { mockApiClient } from '../api/mock';
 
 const useMock = import.meta.env.VITE_USE_MOCK_API === 'true';
 const api = useMock ? mockApiClient : apiClient;
+
+function mapCitationsToItems(citations: Citation[]): CitationItem[] {
+  return citations.map((c) => ({
+    index: c.marker || 1,
+    chunk_id: c.kind === 'chunk' ? c.chunkId : undefined,
+    source_id: c.kind === 'chunk' ? c.sourceId : undefined,
+    source_title: c.kind === 'chunk' ? c.sourceTitle || 'Source' : 'Source',
+    page_number: c.kind === 'chunk' ? c.page || 1 : 1,
+    snippet: c.kind === 'chunk' ? c.quote || '' : ''
+  }));
+}
 
 export interface NotebookStoreState {
   notebooks: Notebook[];
@@ -176,7 +188,9 @@ export const useNotebookStore = create<NotebookStoreState>()(
           notes: [],
           streamingContent: '',
           streamingCitations: [],
-          isStreaming: false
+          isStreaming: false,
+          streamingAbortController: null,
+          chatState: { status: 'idle' }
         });
         await Promise.all([
           get().fetchSources(id),
@@ -432,8 +446,44 @@ export const useNotebookStore = create<NotebookStoreState>()(
           isStreaming: true,
           streamingContent: '',
           streamingCitations: [],
-          streamingAbortController: controller
+          streamingAbortController: controller,
+          chatState: { status: 'loading' }
         }));
+
+        let streamEnded = false;
+        let streamFailed = false;
+
+        const commitStreamError = (code: string, message: string, retryable: boolean) => {
+          streamFailed = true;
+          const { streamingContent, streamingCitations, messages } = get();
+          const hasPartialContent = streamingContent.trim().length > 0;
+          const nextMessages: Message[] = hasPartialContent
+            ? [
+                ...messages,
+                {
+                  id: asMessageId(`msg_partial_${Date.now()}`),
+                  role: 'assistant',
+                  content: `${streamingContent}\n\n> *[Response interrupted: ${message}]*`,
+                  created_at: new Date().toISOString(),
+                  citations: mapCitationsToItems(streamingCitations),
+                  isPartial: true,
+                  errorMessage: message
+                }
+              ]
+            : messages;
+
+          set({
+            messages: nextMessages,
+            isStreaming: false,
+            streamingContent: '',
+            streamingCitations: [],
+            streamingAbortController: null,
+            chatState: {
+              status: 'error',
+              error: { code, message, retryable }
+            }
+          });
+        };
 
         try {
           await api.streamChat(nbId, query, {
@@ -447,15 +497,34 @@ export const useNotebookStore = create<NotebookStoreState>()(
               } else if (event.type === 'citation') {
                 get().addStreamingCitation(event.citation);
               } else if (event.type === 'done') {
+                streamEnded = true;
                 get().finalizeStreamingMessage(event.messageId);
               } else if (event.type === 'error') {
-                // Keep whatever content was generated and surface error
-                set({ isStreaming: false, streamingAbortController: null });
+                commitStreamError(event.code, event.message, event.retryable);
               }
             }
           });
-        } catch {
-          set({ isStreaming: false, streamingAbortController: null });
+
+          if (!streamEnded && !streamFailed && !controller.signal.aborted && get().isStreaming) {
+            if (get().streamingContent.trim().length > 0) {
+              get().finalizeStreamingMessage(asMessageId(`msg_eof_${Date.now()}`));
+            } else {
+              set((state) => ({
+                isStreaming: false,
+                streamingAbortController: null,
+                chatState: { status: 'success', data: state.messages }
+              }));
+            }
+          }
+        } catch (err: unknown) {
+          if (controller.signal.aborted) {
+            set({ isStreaming: false, streamingAbortController: null });
+            return;
+          }
+          if (!streamFailed) {
+            const message = err instanceof Error ? err.message : 'Failed to stream chat response';
+            commitStreamError('STREAM_REQUEST_FAILED', message, true);
+          }
         }
       },
 
@@ -464,11 +533,15 @@ export const useNotebookStore = create<NotebookStoreState>()(
         if (controller) {
           controller.abort();
         }
-        const { streamingContent, streamingCitations } = get();
+        const { streamingContent } = get();
         if (streamingContent) {
           get().finalizeStreamingMessage(asMessageId(`msg_aborted_${Date.now()}`));
         } else {
-          set({ isStreaming: false, streamingAbortController: null });
+          set((state) => ({
+            isStreaming: false,
+            streamingAbortController: null,
+            chatState: { status: 'success', data: state.messages }
+          }));
         }
       },
 
@@ -496,22 +569,17 @@ export const useNotebookStore = create<NotebookStoreState>()(
           role: 'assistant',
           content: streamingContent,
           created_at: new Date().toISOString(),
-          citations: streamingCitations.map((c) => ({
-            index: c.marker || 1,
-            chunk_id: c.kind === 'chunk' ? c.chunkId : undefined,
-            source_id: c.kind === 'chunk' ? c.sourceId : undefined,
-            source_title: c.kind === 'chunk' ? c.sourceTitle || 'Source' : 'Source',
-            page_number: c.kind === 'chunk' ? c.page || 1 : 1,
-            snippet: c.kind === 'chunk' ? c.quote || '' : ''
-          }))
+          citations: mapCitationsToItems(streamingCitations)
         };
 
+        const updatedMessages = [...messages, assistantMsg];
         set({
-          messages: [...messages, assistantMsg],
+          messages: updatedMessages,
           isStreaming: false,
           streamingContent: '',
           streamingCitations: [],
-          streamingAbortController: null
+          streamingAbortController: null,
+          chatState: { status: 'success', data: updatedMessages }
         });
       },
 
@@ -651,7 +719,14 @@ export const useNotebookStore = create<NotebookStoreState>()(
         activeNotebookId: state.activeNotebookId
       }),
       migrate: (persistedState: unknown) => {
-        return persistedState as NotebookStoreState;
+        if (!persistedState || typeof persistedState !== 'object') {
+          return { activeNotebookId: null } as Partial<NotebookStoreState> as NotebookStoreState;
+        }
+        const raw = persistedState as { activeNotebookId?: unknown };
+        return {
+          activeNotebookId:
+            typeof raw.activeNotebookId === 'string' ? asNotebookId(raw.activeNotebookId) : null
+        } as Partial<NotebookStoreState> as NotebookStoreState;
       }
     }
   )

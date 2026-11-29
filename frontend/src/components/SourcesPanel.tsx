@@ -546,6 +546,7 @@ export function SourcesPanel({
               <button
                 type="button"
                 onClick={() => setUrlModalOpen(false)}
+                aria-label="Close Import Web Article modal"
                 style={{
                   background: 'transparent',
                   border: 'none',
@@ -653,6 +654,7 @@ export function SourcesPanel({
               <button
                 type="button"
                 onClick={() => setYtModalOpen(false)}
+                aria-label="Close Import YouTube Transcript modal"
                 style={{
                   background: 'transparent',
                   border: 'none',

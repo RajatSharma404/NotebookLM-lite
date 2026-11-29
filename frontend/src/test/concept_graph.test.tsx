@@ -1,6 +1,6 @@
 import React from 'react';
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { ConceptGraph } from '../components/ConceptGraph';
 import { Source, Note, asSourceId, asNoteId, asNotebookId } from '../types';
 
@@ -51,10 +51,13 @@ describe('ConceptGraph Component', () => {
     const canvas = container.querySelector('canvas');
     expect(canvas).toBeInTheDocument();
 
-    expect(screen.getByTitle('Zoom In')).toBeInTheDocument();
-    expect(screen.getByTitle('Zoom Out')).toBeInTheDocument();
-    expect(screen.getByTitle('Reset View')).toBeInTheDocument();
-    expect(screen.getByTitle('Pause Physics')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zoom in' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Reset view' })).toBeInTheDocument();
+    const pauseBtn = screen.getByRole('button', { name: 'Pause layout' });
+    expect(pauseBtn).toBeInTheDocument();
+    fireEvent.click(pauseBtn);
+    expect(screen.getByRole('button', { name: 'Resume layout' })).toBeInTheDocument();
   });
 
   it('renders the color legend for documents and notes', () => {

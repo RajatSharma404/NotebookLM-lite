@@ -105,6 +105,8 @@ class Message(Base):
     thread_id = Column(String(36), ForeignKey("chat_threads.id", ondelete="CASCADE"), nullable=False, index=True)
     role = Column(String(32), nullable=False)  # user, assistant, system
     content = Column(Text, nullable=False)
+    verification_status = Column(String(32), nullable=True)  # verified | partial | unsupported
+    citation_map = Column(Text, nullable=True)  # JSON serialized verification map
     created_at = Column(DateTime, default=utcnow)
 
     # Compound Indexes

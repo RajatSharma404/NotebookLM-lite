@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 from core.models import Chunk, Source
 from core.rag.bm25 import BM25Retriever
 from core.rag.embeddings import embedding_provider
+from core.security.injection_defense import wrap_grounded_context
 
 
 class HybridRetriever:
@@ -117,23 +118,20 @@ class HybridRetriever:
         reranked_chunks = flashrank_reranker.rerank(query, candidates, top_k=top_k)
         top_selected_ids = [c["id"] for c in reranked_chunks]
 
-        # 5. Format Context Blocks and Citations
-        context_blocks = []
+        # 6. Format Context Blocks (injection-defended) and Citations
+        selected_chunks = [chunk_id_map[cid] for cid in top_selected_ids]
+        formatted_context = wrap_grounded_context(selected_chunks)
+
         citations = []
-
-        for idx, cid in enumerate(top_selected_ids, start=1):
-            chk = chunk_id_map[cid]
-            block = f'[Source {idx}]: "{chk["source_title"]}" (Page {chk["page_number"]}, Section: {chk["section_title"]})\n"{chk["content"]}"'
-            context_blocks.append(block)
-
+        for idx, chk in enumerate(selected_chunks, start=1):
             citations.append({
                 "index": idx,
                 "chunk_id": chk["id"],
                 "source_id": chk["source_id"],
                 "source_title": chk["source_title"],
                 "page_number": chk["page_number"],
-                "snippet": chk["content"][:240] + ("..." if len(chk["content"]) > 240 else "")
+                "snippet": chk["content"][:240] + ("..." if len(chk["content"]) > 240 else ""),
+                "_content": chk["content"],
             })
 
-        formatted_context = "\n\n".join(context_blocks)
         return formatted_context, citations

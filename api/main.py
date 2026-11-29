@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
+from slowapi.middleware import SlowAPIMiddleware
 from starlette.responses import FileResponse
 
 from api.routers.audio import router as audio_router
@@ -73,6 +74,7 @@ app = FastAPI(
 )
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+app.add_middleware(SlowAPIMiddleware)
 
 # Request ID Tracing Middleware
 @app.middleware("http")
@@ -126,11 +128,19 @@ if dist_dir.exists():
     async def serve_spa_app(full_path: str, request: Request):
         if full_path.startswith("api/") or full_path == "api":
             raise HTTPException(status_code=404, detail="Not Found")
-        target_file = dist_dir / full_path
-        if full_path and target_file.is_file():
-            return FileResponse(target_file)
+        dist_dir_resolved = dist_dir.resolve()
+        if full_path:
+            try:
+                target_file = (dist_dir_resolved / full_path).resolve()
+            except (ValueError, OSError):
+                raise HTTPException(status_code=404, detail="Not Found")
+            if not target_file.is_relative_to(dist_dir_resolved):
+                raise HTTPException(status_code=403, detail="Forbidden")
+            if target_file.is_file():
+                return FileResponse(target_file)
         # Serve index.html for root or browser page navigations accepting HTML
         accept_header = request.headers.get("accept", "")
-        if "text/html" in accept_header or not full_path:
-            return FileResponse(dist_dir / "index.html")
+        index_file = dist_dir_resolved / "index.html"
+        if ("text/html" in accept_header or not full_path) and index_file.is_file():
+            return FileResponse(index_file)
         raise HTTPException(status_code=404, detail="Not Found")

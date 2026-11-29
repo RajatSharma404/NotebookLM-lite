@@ -3,9 +3,18 @@
 // Follows: progressive-web-app skill
 // ============================================================================
 
-const CACHE_VERSION = 'notebooklm-v1.1.0';
+const CACHE_VERSION = 'notebooklm-v1.2.0';
 const STATIC_CACHE = `notebooklm-static-${CACHE_VERSION}`;
 const DYNAMIC_CACHE = `notebooklm-dynamic-${CACHE_VERSION}`;
+
+const DEV_PATH_PREFIXES = [
+  '/@vite/',
+  '/@react-refresh',
+  '/@fs/',
+  '/@id/',
+  '/src/',
+  '/node_modules/'
+];
 
 const PRECACHE_ASSETS = [
   '/',
@@ -41,13 +50,20 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // Skip non-GET requests (POST, PUT, DELETE) and SSE stream endpoints
-  if (request.method !== 'GET') {
+  // Skip non-GET requests (POST, PUT, DELETE), WebSockets, and non-HTTP(S) schemes
+  if (
+    request.method !== 'GET' ||
+    request.headers.get('upgrade') === 'websocket' ||
+    (url.protocol !== 'http:' && url.protocol !== 'https:')
+  ) {
     return;
   }
 
-  // API calls: Network-only / network-first with no offline mock
-  if (url.pathname.startsWith('/api/')) {
+  // Skip API calls and Vite dev/HMR endpoints
+  if (
+    url.pathname.startsWith('/api/') ||
+    DEV_PATH_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))
+  ) {
     return;
   }
 
@@ -58,7 +74,7 @@ self.addEventListener('fetch', (event) => {
         const cached = await caches.match(request);
         if (cached) return cached;
         const offlinePage = await caches.match('/offline.html');
-        return offlinePage || new Response('Offline', { status: 503 });
+        return offlinePage || new Response('Offline', { status: 503, statusText: 'Service Unavailable' });
       })
     );
     return;
@@ -71,11 +87,15 @@ self.addEventListener('fetch', (event) => {
         .then(async (networkResponse) => {
           if (networkResponse && networkResponse.ok && networkResponse.type !== 'opaque') {
             const cache = await caches.open(DYNAMIC_CACHE);
-            cache.put(request, networkResponse.clone());
+            await cache.put(request, networkResponse.clone());
           }
           return networkResponse;
         })
-        .catch(() => cachedResponse);
+        .catch(
+          () =>
+            cachedResponse ||
+            new Response('Offline', { status: 503, statusText: 'Service Unavailable' })
+        );
 
       return cachedResponse || fetchPromise;
     })

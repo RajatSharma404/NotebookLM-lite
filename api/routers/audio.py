@@ -1,5 +1,6 @@
 import os
 import re
+from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.responses import FileResponse, StreamingResponse
@@ -21,10 +22,15 @@ def stream_audio(filename: str, request: Request):
     Streams audio with HTTP 206 Partial Content (Range request) support
     enabling smooth waveform scrubbing and seeking in the frontend.
     """
-    safe_name = os.path.basename(filename)
-    file_path = (settings.STORAGE_AUDIO_DIR / safe_name).resolve()
     audio_dir = settings.STORAGE_AUDIO_DIR.resolve()
-    if not str(file_path).startswith(str(audio_dir)) or not file_path.exists():
+    safe_name = Path(filename).name
+    if not safe_name or safe_name in {".", ".."}:
+        raise HTTPException(status_code=404, detail="Audio file not found")
+    try:
+        file_path = (audio_dir / safe_name).resolve()
+    except (ValueError, OSError):
+        raise HTTPException(status_code=404, detail="Audio file not found")
+    if not file_path.is_relative_to(audio_dir) or file_path == audio_dir or not file_path.is_file():
         raise HTTPException(status_code=404, detail="Audio file not found")
 
     file_size = os.path.getsize(file_path)
@@ -33,14 +39,21 @@ def stream_audio(filename: str, request: Request):
     if not range_header:
         return FileResponse(path=file_path, media_type="audio/mpeg", filename=safe_name, headers={"Accept-Ranges": "bytes"})
 
-    range_match = re.match(r"bytes=(\d+)-(\d+)?", range_header)
+    range_match = re.fullmatch(r"bytes=(\d+)-(\d+)?", range_header.strip())
     if not range_match:
         return FileResponse(path=file_path, media_type="audio/mpeg", filename=safe_name, headers={"Accept-Ranges": "bytes"})
 
     start = int(range_match.group(1))
-    end = int(range_match.group(2)) if range_match.group(2) else file_size - 1
-    end = min(end, file_size - 1)
-    content_length = max(0, end - start + 1)
+    raw_end = int(range_match.group(2)) if range_match.group(2) is not None else None
+    if file_size == 0 or start >= file_size or (raw_end is not None and start > raw_end):
+        raise HTTPException(
+            status_code=status.HTTP_416_RANGE_NOT_SATISFIABLE,
+            detail="Requested range not satisfiable",
+            headers={"Content-Range": f"bytes */{file_size}"},
+        )
+
+    end = min(raw_end, file_size - 1) if raw_end is not None else file_size - 1
+    content_length = end - start + 1
 
     def iterfile():
         with open(file_path, "rb") as f:

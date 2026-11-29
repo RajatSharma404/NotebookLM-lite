@@ -30,8 +30,14 @@ class GroundedChatEngine:
         # 1. Retrieve hybrid context
         context_str, citations = HybridRetriever.retrieve(query, notebook_id, db)
 
+        # Strip internal full-content keys before SSE 'sources' emission to preserve CitationItem contract
+        sse_citations = [
+            {k: v for k, v in cit.items() if k not in ("content", "_content")}
+            for cit in citations
+        ]
+
         # Emit citations first
-        yield f"data: {json.dumps({'type': 'sources', 'citations': citations})}\n\n"
+        yield f"data: {json.dumps({'type': 'sources', 'citations': sse_citations})}\n\n"
 
         # Build system instruction
         system_instruction = GROUNDING_SYSTEM_TEMPLATE.format(context=context_str if context_str else "No active sources found.")

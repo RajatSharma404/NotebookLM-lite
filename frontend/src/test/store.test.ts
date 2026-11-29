@@ -3,10 +3,11 @@
 // Follows: vitest-skill, zustand-store-ts
 // ============================================================================
 
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { useNotebookStore } from '../store/notebookStore';
 import { useUiPrefsStore } from '../store/uiPrefsStore';
-import { asMessageId, asSourceId } from '../types';
+import { apiClient } from '../api/client';
+import { asMessageId, asNotebookId, asSourceId } from '../types';
 
 describe('useNotebookStore', () => {
   beforeEach(() => {
@@ -84,6 +85,57 @@ describe('useNotebookStore', () => {
     expect(state.messages).toHaveLength(1);
     expect(state.messages[0].id).toBe(msgId);
     expect(state.messages[0].content).toBe('Full answer text.');
+  });
+
+  it('preserves partial streamingContent and surfaces error state on stream error event', async () => {
+    useNotebookStore.setState({ activeNotebookId: asNotebookId('nb_1') });
+    const spy = vi.spyOn(apiClient, 'streamChat').mockImplementation(async (_nbId, _query, opts) => {
+      opts.onEvent({ type: 'token', text: 'Partial grounded answer' });
+      opts.onEvent({
+        type: 'error',
+        code: 'LLM_TIMEOUT',
+        message: 'Upstream model timed out',
+        retryable: true
+      });
+    });
+
+    await useNotebookStore.getState().sendMessage('Explain cellular respiration');
+    spy.mockRestore();
+
+    const state = useNotebookStore.getState();
+    expect(state.isStreaming).toBe(false);
+    expect(state.streamingContent).toBe('');
+    expect(state.chatState.status).toBe('error');
+    if (state.chatState.status === 'error') {
+      expect(state.chatState.error.message).toBe('Upstream model timed out');
+    }
+    expect(state.messages).toHaveLength(2);
+    expect(state.messages[1].role).toBe('assistant');
+    expect(state.messages[1].isPartial).toBe(true);
+    expect(state.messages[1].content).toContain('Partial grounded answer');
+    expect(state.messages[1].content).toContain('Upstream model timed out');
+  });
+
+  it('preserves partial streamingContent and surfaces error state when streamChat throws', async () => {
+    useNotebookStore.setState({ activeNotebookId: asNotebookId('nb_1') });
+    const spy = vi.spyOn(apiClient, 'streamChat').mockImplementation(async (_nbId, _query, opts) => {
+      opts.onEvent({ type: 'token', text: 'Partial before network drop' });
+      throw new Error('Network connection reset');
+    });
+
+    await useNotebookStore.getState().sendMessage('Explain ATP');
+    spy.mockRestore();
+
+    const state = useNotebookStore.getState();
+    expect(state.isStreaming).toBe(false);
+    expect(state.streamingContent).toBe('');
+    expect(state.chatState.status).toBe('error');
+    if (state.chatState.status === 'error') {
+      expect(state.chatState.error.message).toBe('Network connection reset');
+    }
+    expect(state.messages).toHaveLength(2);
+    expect(state.messages[1].isPartial).toBe(true);
+    expect(state.messages[1].content).toContain('Partial before network drop');
   });
 });
 

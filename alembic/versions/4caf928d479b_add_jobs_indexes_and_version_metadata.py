@@ -1,7 +1,7 @@
 """add_jobs_indexes_and_version_metadata
 
 Revision ID: 4caf928d479b
-Revises: 
+Revises: 1a2b3c4d5e6f
 Create Date: 2026-10-14 17:10:26.703046
 
 """
@@ -13,7 +13,7 @@ from alembic import op
 
 # revision identifiers, used by Alembic.
 revision: str = '4caf928d479b'
-down_revision: str | Sequence[str] | None = None
+down_revision: str | Sequence[str] | None = '1a2b3c4d5e6f'
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

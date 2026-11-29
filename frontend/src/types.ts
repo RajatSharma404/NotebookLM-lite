@@ -135,6 +135,8 @@ export interface Message {
   content: string;
   created_at: string;
   citations: CitationItem[];
+  isPartial?: boolean;
+  errorMessage?: string;
 }
 
 export interface ChatThread {

@@ -182,4 +182,27 @@ describe('SourcesPanel Drag and Drop Path', () => {
     expect(onAddSource).toHaveBeenCalledWith(file);
     expect(screen.queryByText('Drop to add source')).not.toBeInTheDocument();
   });
+
+  it('exposes accessible aria-labels on Web Article and YouTube modal close buttons', () => {
+    render(
+      <ToastProvider>
+        <SourcesPanel
+          sources={[mockSource]}
+          onAddSource={vi.fn()}
+          onToggleSource={vi.fn()}
+          onDeleteSource={vi.fn()}
+        />
+      </ToastProvider>
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import Web Article' }));
+    const closeWebBtn = screen.getByRole('button', { name: 'Close Import Web Article modal' });
+    expect(closeWebBtn).toBeInTheDocument();
+    fireEvent.click(closeWebBtn);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import YouTube Video' }));
+    const closeYtBtn = screen.getByRole('button', { name: 'Close Import YouTube Transcript modal' });
+    expect(closeYtBtn).toBeInTheDocument();
+    fireEvent.click(closeYtBtn);
+  });
 });

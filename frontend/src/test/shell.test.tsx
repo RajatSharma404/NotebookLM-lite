@@ -9,6 +9,7 @@ import { render, screen, fireEvent } from '@testing-library/react';
 import { Header } from '../components/Header';
 import { PaneBorderHandle } from '../components/PaneBorderHandle';
 import { CollapsedRail } from '../components/CollapsedRail';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 import { useNotebookStore } from '../store/notebookStore';
 import { useUiPrefsStore } from '../store/uiPrefsStore';
 import { asNotebookId } from '../types';
@@ -88,5 +89,28 @@ describe('CollapsedRail Component', () => {
     const expandBtn = screen.getByRole('button', { name: /Expand Sources/i });
     fireEvent.click(expandBtn);
     expect(onExpand).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ErrorBoundary Component', () => {
+  it('catches render errors and displays fallback UI instead of blank screen', () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const ThrowingChild = () => {
+      throw new Error('Simulated render crash');
+    };
+
+    render(
+      <ErrorBoundary>
+        <ThrowingChild />
+      </ErrorBoundary>
+    );
+
+    expect(screen.getByRole('alert')).toBeInTheDocument();
+    expect(screen.getByText('Something interrupted the workspace.')).toBeInTheDocument();
+    expect(screen.getByText('Simulated render crash')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Reload application/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Try rendering again/i })).toBeInTheDocument();
+
+    consoleErrorSpy.mockRestore();
   });
 });

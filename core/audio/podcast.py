@@ -1,5 +1,6 @@
 import json
 import os
+import re
 import uuid
 from pathlib import Path
 
@@ -9,6 +10,7 @@ from core.config import settings
 from core.models import Chunk, Source, StudioArtifact
 from core.prompts import PODCAST_SCRIPT_PROMPT_V1
 from core.rag.providers import LLMProvider
+from core.schemas import DialogueLine
 
 PODCAST_SCRIPT_PROMPT = PODCAST_SCRIPT_PROMPT_V1
 
@@ -40,24 +42,34 @@ class PodcastEngine:
 
         user_prompt = f"Here are the active reference sources to discuss:\n\n{context_text}\n\nGenerate the two-host podcast script JSON now."
 
-        tokens = []
-        async for token in LLMProvider.stream_response(
-            prompt=user_prompt,
-            system_instruction=PODCAST_SCRIPT_PROMPT
-        ):
-            tokens.append(token)
-
-        raw_script = "".join(tokens).strip()
-
-        # Clean JSON markdown fences if present
-        raw_script = raw_script.removeprefix("```json")
-        raw_script = raw_script.removeprefix("```")
-        raw_script = raw_script.removesuffix("```")
-
         try:
-            dialogue = json.loads(raw_script.strip())
-            if isinstance(dialogue, list) and len(dialogue) > 0:
-                return dialogue
+            tokens = []
+            async for token in LLMProvider.stream_response(
+                prompt=user_prompt,
+                system_instruction=PODCAST_SCRIPT_PROMPT
+            ):
+                tokens.append(token)
+
+            raw_script = "".join(tokens).strip()
+
+            # Clean JSON markdown fences if present
+            if raw_script.startswith("```json"):
+                raw_script = raw_script[7:]
+            elif raw_script.startswith("```"):
+                raw_script = raw_script[3:]
+            if raw_script.endswith("```"):
+                raw_script = raw_script[:-3]
+
+            parsed = json.loads(raw_script.strip())
+            if isinstance(parsed, list) and len(parsed) > 0:
+                validated_dialogue: list[dict[str, str]] = []
+                for item in parsed:
+                    line = DialogueLine.model_validate(item)
+                    if not line.speaker.strip() or not line.voice_id.strip() or not line.text.strip():
+                        raise ValueError("DialogueLine fields must be non-empty")
+                    validated_dialogue.append(line.model_dump())
+                if validated_dialogue:
+                    return validated_dialogue
         except Exception:
             pass
 
@@ -98,8 +110,17 @@ class PodcastEngine:
         except ImportError:
             return None
 
-        out_path = settings.STORAGE_AUDIO_DIR / output_filename
-        temp_dir = settings.STORAGE_AUDIO_DIR / f"temp_{uuid.uuid4().hex[:8]}"
+        audio_dir = settings.STORAGE_AUDIO_DIR.resolve()
+        safe_filename = Path(output_filename).name
+        if not safe_filename or safe_filename in {".", ".."}:
+            return None
+        out_path = (audio_dir / safe_filename).resolve()
+        if not out_path.is_relative_to(audio_dir) or out_path == audio_dir:
+            return None
+
+        temp_dir = (audio_dir / f"temp_{uuid.uuid4().hex[:8]}").resolve()
+        if not temp_dir.is_relative_to(audio_dir):
+            return None
         temp_dir.mkdir(parents=True, exist_ok=True)
 
         segment_paths: list[Path] = []
@@ -138,7 +159,7 @@ class PodcastEngine:
                     with open(seg, "rb") as infile:
                         outfile.write(infile.read())
 
-            return f"/api/audio/stream/{output_filename}"
+            return f"/api/audio/stream/{safe_filename}"
 
         except Exception:
             return None
@@ -165,7 +186,8 @@ class PodcastEngine:
         Orchestrates dialogue generation, audio synthesis, and DB persistence.
         """
         dialogue = await cls.generate_podcast_dialogue(notebook_id, db)
-        audio_filename = f"podcast_{notebook_id}_{uuid.uuid4().hex[:6]}.mp3"
+        safe_nb_id = re.sub(r"[^a-zA-Z0-9_-]", "_", notebook_id).strip("_") or "notebook"
+        audio_filename = f"podcast_{safe_nb_id}_{uuid.uuid4().hex[:6]}.mp3"
         media_url = await cls.synthesize_podcast_audio(dialogue, audio_filename)
 
         formatted_script = "\n\n".join([

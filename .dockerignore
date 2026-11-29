@@ -14,9 +14,15 @@ __pycache__
 .coverage
 htmlcov
 storage/uploads/*
+storage/audio/*
 storage/vector_store/*
+storage/models/*
 storage/*.db
 storage/*.db-journal
-.env.local
+storage/*.db-wal
+storage/*.db-shm
+.env
+.env.*
+frontend/.env*
 extension/node_modules
 tests

@@ -18,14 +18,49 @@ document.addEventListener('DOMContentLoaded', async () => {
   const successMessage = document.getElementById('successMessage');
   const btnOpenNotebook = document.getElementById('btnOpenNotebook');
 
-  let currentApiUrl = 'http://localhost:8000';
+  const DEFAULT_API_URL = 'http://localhost:8000';
+  const RESTRICTED_SCHEMES = ['chrome:', 'about:', 'file:', 'edge:'];
+
+  function isValidHttpUrl(rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    } catch {
+      return false;
+    }
+  }
+
+  function isClipBlockedUrl(rawUrl) {
+    if (!rawUrl || typeof rawUrl !== 'string') return true;
+    const trimmed = rawUrl.trim();
+    const lower = trimmed.toLowerCase();
+    if (RESTRICTED_SCHEMES.some((scheme) => lower.startsWith(scheme))) {
+      return true;
+    }
+    return !isValidHttpUrl(trimmed);
+  }
+
+  function isYouTubeUrl(rawUrl) {
+    try {
+      const parsed = new URL(rawUrl);
+      if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+        return false;
+      }
+      const host = parsed.hostname.toLowerCase();
+      return host === 'youtube.com' || host.endsWith('.youtube.com') || host === 'youtu.be';
+    } catch {
+      return false;
+    }
+  }
+
+  let currentApiUrl = DEFAULT_API_URL;
   let activeTab = null;
   let pageData = { title: '', url: '', selection: '', isYouTube: false };
 
   // 1. Load Settings
   const stored = await chrome.storage.sync.get(['apiUrl', 'lastNotebookId']);
-  if (stored.apiUrl) {
-    currentApiUrl = stored.apiUrl;
+  if (stored.apiUrl && isValidHttpUrl(stored.apiUrl)) {
+    currentApiUrl = stored.apiUrl.replace(/\/+$/, '');
   }
   inputApiUrl.value = currentApiUrl;
 
@@ -36,13 +71,15 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   btnSaveSettings.addEventListener('click', async () => {
     const val = inputApiUrl.value.trim().replace(/\/+$/, '');
-    if (val) {
-      currentApiUrl = val;
-      await chrome.storage.sync.set({ apiUrl: val });
-      settingsPanel.classList.add('hidden');
-      showAlert('API URL saved', 'info');
-      await loadNotebooks();
+    if (!val || !isValidHttpUrl(val)) {
+      showAlert('Please enter a valid http:// or https:// API URL.');
+      return;
     }
+    currentApiUrl = val;
+    await chrome.storage.sync.set({ apiUrl: val });
+    settingsPanel.classList.add('hidden');
+    showAlert('API URL saved', 'info');
+    await loadNotebooks();
   });
 
   function showAlert(msg, type = 'error') {
@@ -75,8 +112,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         // Content script might not be injected on restricted pages (e.g. chrome://)
       }
 
-      // If YouTube
-      if (pageData.url.includes('youtube.com') || pageData.url.includes('youtu.be')) {
+      // If YouTube (strict hostname check)
+      if (isYouTubeUrl(pageData.url)) {
         pageData.isYouTube = true;
         labelUrlMode.textContent = '🎥 YouTube Video Transcript';
       }
@@ -99,6 +136,12 @@ document.addEventListener('DOMContentLoaded', async () => {
   // 3. Load Notebooks from API
   async function loadNotebooks() {
     hideAlert();
+    if (!isValidHttpUrl(currentApiUrl)) {
+      showAlert('Invalid API URL. Please enter an http:// or https:// URL in Settings.', 'error');
+      selectNotebook.innerHTML = '<option value="">Invalid API URL</option>';
+      btnClip.disabled = true;
+      return;
+    }
     selectNotebook.innerHTML = '<option value="">Loading notebooks...</option>';
     try {
       const res = await fetch(`${currentApiUrl}/api/notebooks`);
@@ -135,12 +178,23 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 4. Handle Clip Click
   btnClip.addEventListener('click', async () => {
+    if (!isValidHttpUrl(currentApiUrl)) {
+      showAlert('Invalid API URL. Please configure an http:// or https:// URL in Settings.');
+      return;
+    }
+
+    if (isClipBlockedUrl(pageData.url)) {
+      showAlert('Cannot clip restricted pages (chrome://, about:, file://, edge://).');
+      return;
+    }
+
     const notebookId = selectNotebook.value;
     if (!notebookId) {
       showAlert('Please select a notebook first.');
       return;
     }
 
+    const encodedNotebookId = encodeURIComponent(notebookId);
     const title = inputTitle.value.trim() || pageData.title || 'Clipped Source';
     const clipMode = document.querySelector('input[name="clipMode"]:checked').value;
 
@@ -154,19 +208,19 @@ document.addEventListener('DOMContentLoaded', async () => {
       let payload = {};
 
       if (clipMode === 'selection' && pageData.selection) {
-        endpoint = `${currentApiUrl}/api/notebooks/${notebookId}/sources/paste`;
+        endpoint = `${currentApiUrl}/api/notebooks/${encodedNotebookId}/sources/paste`;
         payload = {
           title: `Selection: ${title}`,
           content: `${pageData.selection}\n\n*Source: ${pageData.url}*`
         };
       } else if (pageData.isYouTube) {
-        endpoint = `${currentApiUrl}/api/notebooks/${notebookId}/sources/youtube`;
+        endpoint = `${currentApiUrl}/api/notebooks/${encodedNotebookId}/sources/youtube`;
         payload = {
           url: pageData.url,
           title: title
         };
       } else {
-        endpoint = `${currentApiUrl}/api/notebooks/${notebookId}/sources/url`;
+        endpoint = `${currentApiUrl}/api/notebooks/${encodedNotebookId}/sources/url`;
         payload = {
           url: pageData.url,
           title: title
@@ -201,6 +255,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // 5. Open Notebook button
   btnOpenNotebook.addEventListener('click', () => {
+    if (!isValidHttpUrl(currentApiUrl)) {
+      showAlert('Invalid API URL. Please configure a valid http:// or https:// URL in Settings.');
+      return;
+    }
     chrome.tabs.create({ url: currentApiUrl });
   });
 });

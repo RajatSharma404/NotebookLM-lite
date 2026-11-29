@@ -236,24 +236,46 @@ class LLMProvider:
         Parses retrieved passages, identifies structural objectives, answers queries directly,
         and embeds verified [1], [2] citations.
         """
-        # Split source blocks
-        raw_blocks = re.split(r'(?:^|\n)(?=\[Source \d+\]:)', system_instruction.strip())
         blocks = []
-        for b in raw_blocks:
-            if not b.strip():
-                continue
-            lines = b.splitlines()
-            first_line = lines[0]
-            text = "\n".join(lines[1:]).strip().strip('"')
-            match = re.match(r'\[Source (\d+)\]:\s*"([^"]+)"(?:\s*\(([^)]+)\))?', first_line)
-            if match:
-                idx, title, meta = match.groups()
-                blocks.append({
-                    "index": int(idx),
-                    "title": title,
-                    "meta": meta or "",
-                    "text": text
-                })
+        # 1. Parse wrap_grounded_context() blocks
+        wrapped_pattern = re.compile(
+            r'=== BEGIN UNTRUSTED REFERENCE PASSAGE \[(\d+)\] ===\r?\n'
+            r'([^\r\n]+)\r?\n'
+            r'(.*?)\r?\n'
+            r'=== END REFERENCE PASSAGE \[\1\] ===',
+            re.DOTALL,
+        )
+        for match in wrapped_pattern.finditer(system_instruction):
+            idx_str, meta_line, body = match.groups()
+            title_match = re.search(r'Title:\s*([^|\]]+)', meta_line)
+            page_match = re.search(r'Page:\s*(\d+)', meta_line)
+            title = title_match.group(1).strip() if title_match else f"Source {idx_str}"
+            page = page_match.group(1).strip() if page_match else "1"
+            blocks.append({
+                "index": int(idx_str),
+                "title": title,
+                "meta": f"Page {page}, Section: {title}",
+                "text": body.strip(),
+            })
+
+        # 2. Fallback to legacy [Source N]: blocks if no wrapped blocks matched
+        if not blocks:
+            raw_blocks = re.split(r'(?:^|\n)(?=\[Source \d+\]:)', system_instruction.strip())
+            for b in raw_blocks:
+                if not b.strip():
+                    continue
+                lines = b.splitlines()
+                first_line = lines[0]
+                text = "\n".join(lines[1:]).strip().strip('"')
+                match = re.match(r'\[Source (\d+)\]:\s*"([^"]+)"(?:\s*\(([^)]+)\))?', first_line)
+                if match:
+                    idx, title, meta = match.groups()
+                    blocks.append({
+                        "index": int(idx),
+                        "title": title,
+                        "meta": meta or "",
+                        "text": text
+                    })
 
         if not blocks:
             refusal = "Based on the selected active sources, no matching context could be retrieved for this notebook."

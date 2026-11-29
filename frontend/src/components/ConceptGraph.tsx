@@ -9,9 +9,8 @@ import { Source, Note } from '../types';
 import { middleEllipsis, formatTokens } from '../utils/text';
 import { ZoomIn, ZoomOut, RotateCcw, Pause, Play, Sparkles } from 'lucide-react';
 
-interface GraphNode {
+interface GraphNodeBase {
   id: string;
-  type: 'root' | 'source' | 'note';
   label: string;
   sublabel?: string;
   x: number;
@@ -20,8 +19,24 @@ interface GraphNode {
   vy: number;
   radius: number;
   color: string;
-  data: any;
 }
+
+interface RootGraphNode extends GraphNodeBase {
+  type: 'root';
+  data: { title: string };
+}
+
+interface SourceGraphNode extends GraphNodeBase {
+  type: 'source';
+  data: Source;
+}
+
+interface NoteGraphNode extends GraphNodeBase {
+  type: 'note';
+  data: Note;
+}
+
+type GraphNode = RootGraphNode | SourceGraphNode | NoteGraphNode;
 
 interface GraphLink {
   sourceId: string;
@@ -457,6 +472,7 @@ export function ConceptGraph({
           type="button"
           onClick={() => setZoom((z) => Math.min(2.8, z * 1.2))}
           title="Zoom In"
+          aria-label="Zoom in"
           style={{
             background: 'transparent',
             border: 'none',
@@ -476,6 +492,7 @@ export function ConceptGraph({
           type="button"
           onClick={() => setZoom((z) => Math.max(0.35, z * 0.8))}
           title="Zoom Out"
+          aria-label="Zoom out"
           style={{
             background: 'transparent',
             border: 'none',
@@ -495,6 +512,7 @@ export function ConceptGraph({
           type="button"
           onClick={resetView}
           title="Reset View"
+          aria-label="Reset view"
           style={{
             background: 'transparent',
             border: 'none',
@@ -514,6 +532,7 @@ export function ConceptGraph({
           type="button"
           onClick={() => setIsPaused((p) => !p)}
           title={isPaused ? 'Resume Physics' : 'Pause Physics'}
+          aria-label={isPaused ? 'Resume layout' : 'Pause layout'}
           style={{
             background: 'transparent',
             border: 'none',

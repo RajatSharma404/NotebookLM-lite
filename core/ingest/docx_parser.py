@@ -1,8 +1,15 @@
 import unicodedata
+import xml.etree.ElementTree as stdlib_et
+import zipfile
+import zlib
 from pathlib import Path
 from typing import Any
 
-from core.telemetry import logger
+import defusedxml.ElementTree as defused_et
+from defusedxml import DefusedXmlException
+
+MAX_DOCX_DECOMPRESSED_BYTES = 50 * 1024 * 1024  # 50 MB zip-bomb ceiling
+_ZIP_READ_CHUNK_BYTES = 65536
 
 
 def format_table_as_markdown(table) -> str:
@@ -35,27 +42,69 @@ class DocxParser:
         text = unicodedata.normalize("NFKC", text)
         return text.strip()
 
+    @staticmethod
+    def _validate_docx_archive(file_path: Path) -> None:
+        """
+        Validates DOCX ZIP structure, enforces a 50 MB decompressed size limit,
+        and parses every .xml and .rels entry with defusedxml before python-docx runs.
+        """
+        try:
+            with zipfile.ZipFile(str(file_path), "r") as z:
+                declared_total = sum(info.file_size for info in z.infolist())
+                if declared_total > MAX_DOCX_DECOMPRESSED_BYTES:
+                    raise ValueError(
+                        f"DOCX archive exceeds maximum allowed decompressed size ({MAX_DOCX_DECOMPRESSED_BYTES} bytes)."
+                    )
+
+                total_decompressed = 0
+                for info in z.infolist():
+                    if info.is_dir():
+                        continue
+                    is_xml_entry = info.filename.lower().endswith((".xml", ".rels"))
+                    chunks: list[bytes] = []
+
+                    with z.open(info, "r") as entry_fp:
+                        while True:
+                            chunk = entry_fp.read(_ZIP_READ_CHUNK_BYTES)
+                            if not chunk:
+                                break
+                            total_decompressed += len(chunk)
+                            if total_decompressed > MAX_DOCX_DECOMPRESSED_BYTES:
+                                raise ValueError(
+                                    f"DOCX archive decompressed size exceeds {MAX_DOCX_DECOMPRESSED_BYTES} bytes limit."
+                                )
+                            if is_xml_entry:
+                                chunks.append(chunk)
+
+                    if is_xml_entry:
+                        xml_bytes = b"".join(chunks)
+                        try:
+                            defused_et.fromstring(
+                                xml_bytes,
+                                forbid_dtd=True,
+                                forbid_entities=True,
+                                forbid_external=True,
+                            )
+                        except DefusedXmlException as e:
+                            raise ValueError(
+                                f"Unsafe XML construct detected in DOCX entry '{info.filename}': {e}"
+                            ) from e
+                        except (defused_et.ParseError, stdlib_et.ParseError) as e:
+                            raise ValueError(
+                                f"Malformed XML in DOCX entry '{info.filename}': {e}"
+                            ) from e
+        except (zipfile.BadZipFile, zlib.error, EOFError) as e:
+            raise ValueError(f"Invalid or corrupted DOCX archive: {e}") from e
+
     @classmethod
     def parse(cls, file_path: Path) -> list[dict[str, Any]]:
         """
         Parses Microsoft Word (.docx) documents preserving heading hierarchy and Markdown tables.
-        Guarded against Billion Laughs / XXE XML attacks via defusedxml pre-checks.
+        Guarded against Billion Laughs / XXE XML attacks and zip bombs via defusedxml pre-checks.
         """
         import docx
 
-        # Pre-validate docx ZIP archive XML parts safely
-        try:
-            import zipfile
-
-            import defusedxml.minidom
-
-            with zipfile.ZipFile(str(file_path), "r") as z:
-                if "word/document.xml" in z.namelist():
-                    doc_xml = z.read("word/document.xml")
-                    # defusedxml will raise DTDForbidden / EntitiesForbidden if malicious
-                    defusedxml.minidom.parseString(doc_xml)
-        except Exception as e:
-            logger.warning(f"DOCX XML security validation check noted: {e}")
+        cls._validate_docx_archive(file_path)
 
         doc = docx.Document(str(file_path))
 

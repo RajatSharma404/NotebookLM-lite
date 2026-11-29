@@ -127,4 +127,31 @@ describe('consumeSSEStream', () => {
 
     expect(received).toEqual(['A']);
   });
+
+  it('flushes trailing buffered SSE event and multi-byte UTF-8 sequence at EOF without trailing double newline', async () => {
+    const received: StreamEvent[] = [];
+    const encoder = new TextEncoder();
+    const fullBytes = encoder.encode(
+      'data: {"type": "token", "content": "Hello 🚀"}\n\ndata: {"type": "done", "message_id": "msg_eof"}'
+    );
+    // Split mid-UTF-8 emoji sequence to exercise decoder.decode() flush at EOF
+    const splitPoint = fullBytes.indexOf(0xf0) + 2;
+
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(fullBytes.slice(0, splitPoint));
+        controller.enqueue(fullBytes.slice(splitPoint));
+        controller.close();
+      }
+    });
+
+    await consumeSSEStream(stream, (event) => {
+      received.push(event);
+    });
+
+    expect(received).toEqual([
+      { type: 'token', text: 'Hello 🚀' },
+      { type: 'done', messageId: 'msg_eof' }
+    ]);
+  });
 });

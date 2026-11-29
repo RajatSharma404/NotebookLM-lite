@@ -8,6 +8,8 @@ import { useNotebookStore } from '../store/notebookStore';
 import { useUiPrefsStore } from '../store/uiPrefsStore';
 import { MessageList } from './MessageList';
 import { Composer } from './Composer';
+import { ErrorState } from './ui/ErrorState';
+import { useOptionalToast } from './ui/Toast';
 import { formatTokens } from '../utils/text';
 import { ArrowUpRight, Sparkles, Dna, Cpu, Landmark } from 'lucide-react';
 
@@ -58,6 +60,7 @@ export function ChatPanel() {
     isStreaming,
     streamingContent,
     streamingCitations,
+    chatState,
     sendMessage,
     abortStream,
     createNote,
@@ -65,18 +68,30 @@ export function ChatPanel() {
   } = useNotebookStore();
 
   const { userMode } = useUiPrefsStore();
+  const toast = useOptionalToast();
+  const showToast = toast?.showToast;
 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
 
   const activeSources = sources.filter((s) => s.is_active);
   const totalTokens = activeSources.reduce((acc, s) => acc + s.token_count, 0);
 
+  // Surface chat streaming/history errors via toast notification
+  useEffect(() => {
+    if (chatState.status === 'error' && showToast) {
+      showToast({
+        message: chatState.error.message,
+        durationMs: 5000
+      });
+    }
+  }, [chatState, showToast]);
+
   // Auto-scroll on new tokens or messages
   useEffect(() => {
     if (scrollContainerRef.current) {
       scrollContainerRef.current.scrollTop = scrollContainerRef.current.scrollHeight;
     }
-  }, [messages, streamingContent]);
+  }, [messages, streamingContent, chatState]);
 
   return (
     <div
@@ -342,6 +357,22 @@ export function ChatPanel() {
             activeSourcesCount={activeSources.length}
             onSaveToNotes={(content) => createNote('Saved Research Note', content)}
           />
+        )}
+
+        {chatState.status === 'error' && (
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '720px',
+              margin: '0 auto',
+              padding: '0 var(--space-4) var(--space-4) var(--space-4)'
+            }}
+          >
+            <ErrorState
+              title="Response interrupted"
+              message={chatState.error.message}
+            />
+          </div>
         )}
       </div>
 

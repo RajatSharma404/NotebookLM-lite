@@ -56,6 +56,35 @@ export class SSEBufferParser {
   }
 
   /**
+   * Flush any trailing buffered SSE block at EOF (even without trailing \n\n).
+   */
+  public flush(): StreamEvent[] {
+    if (!this.buffer.trim()) {
+      this.buffer = '';
+      return [];
+    }
+
+    const normalized = this.buffer.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+    this.buffer = '';
+
+    const events: StreamEvent[] = [];
+    for (const block of normalized.split('\n\n')) {
+      if (!block.trim()) {
+        continue;
+      }
+      const parsedEvent = this.parseRawBlock(block);
+      if (parsedEvent) {
+        if (Array.isArray(parsedEvent)) {
+          events.push(...parsedEvent);
+        } else {
+          events.push(parsedEvent);
+        }
+      }
+    }
+    return events;
+  }
+
+  /**
    * Clear any remaining buffered data
    */
   public reset(): void {
@@ -173,7 +202,18 @@ export async function consumeSSEStream(
       }
 
       const { done, value } = await reader.read();
-      if (done) break;
+      if (done) {
+        const trailingText = decoder.decode();
+        if (trailingText) {
+          for (const ev of parser.feed(trailingText)) {
+            onEvent(ev);
+          }
+        }
+        for (const ev of parser.flush()) {
+          onEvent(ev);
+        }
+        break;
+      }
 
       const chunk = decoder.decode(value, { stream: true });
       const events = parser.feed(chunk);

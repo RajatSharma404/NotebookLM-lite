@@ -2,21 +2,49 @@ import html
 import ipaddress
 import re
 import socket
-from urllib.parse import parse_qs, urlparse
+from collections.abc import Iterable
+from urllib.parse import parse_qs, urljoin, urlparse
 
+import httpcore
+import httpcore._backends.sync
 import httpx
 from youtube_transcript_api import (
     CouldNotRetrieveTranscript,
     NoTranscriptFound,
     TranscriptsDisabled,
     YouTubeTranscriptApi,
+    YouTubeTranscriptApiException,
 )
+
+MAX_REDIRECT_HOPS = 5
+MAX_WEB_RESPONSE_BYTES = 10 * 1024 * 1024  # 10 MB
+
+
+def _validate_ip_address(ip_str: str) -> None:
+    """Validates a single resolved IP address, failing closed on any parse error."""
+    try:
+        ip_obj = ipaddress.ip_address(ip_str)
+    except ValueError as err:
+        raise ValueError(f"Access to invalid IP address '{ip_str}' is prohibited.") from err
+
+    if isinstance(ip_obj, ipaddress.IPv6Address) and ip_obj.ipv4_mapped is not None:
+        _validate_ip_address(str(ip_obj.ipv4_mapped))
+
+    if (
+        ip_obj.is_loopback
+        or ip_obj.is_private
+        or ip_obj.is_link_local
+        or ip_obj.is_reserved
+        or ip_obj.is_unspecified
+        or ip_obj.is_multicast
+    ):
+        raise ValueError(f"Access to private/local address '{ip_str}' is prohibited.")
 
 
 def validate_public_url(url_str: str) -> None:
     """
     Validates that a URL is a valid public HTTP/HTTPS URL and prevents SSRF attacks
-    by rejecting private networks, loopbacks, link-local, and reserved IP addresses.
+    by rejecting private networks, loopbacks, link-local, multicast, and reserved IP addresses.
     """
     parsed = urlparse(url_str.strip())
     if parsed.scheme.lower() not in {"http", "https"}:
@@ -32,29 +60,76 @@ def validate_public_url(url_str: str) -> None:
     ):
         raise ValueError(f"Access to private or local host '{hostname}' is prohibited.")
 
-    # Resolve hostname to check for private/loopback IP address
+    # Resolve hostname to check for private/loopback/multicast IP address
     try:
         addr_info = socket.getaddrinfo(hostname, None)
     except socket.gaierror as e:
         raise ValueError(f"Could not resolve host '{hostname}': {e}")
 
+    if not addr_info:
+        raise ValueError(f"Could not resolve host '{hostname}'.")
+
     for item in addr_info:
-        ip_str = item[4][0]
+        _validate_ip_address(item[4][0])
+
+
+class _SSRFSafeSyncBackend(httpcore.SyncBackend):
+    """Network backend that validates resolved IPs once and connects directly without re-resolving DNS."""
+
+    def connect_tcp(
+        self,
+        host: str,
+        port: int,
+        timeout: float | None = None,
+        local_address: str | None = None,
+        socket_options: Iterable[tuple[int, int, int | bytes]] | None = None,
+    ) -> httpcore.NetworkStream:
         try:
-            ip_obj = ipaddress.ip_address(ip_str)
-            if (
-                ip_obj.is_loopback
-                or ip_obj.is_private
-                or ip_obj.is_link_local
-                or ip_obj.is_reserved
-                or ip_obj.is_unspecified
-            ):
-                raise ValueError(f"Access to private/local address '{ip_str}' is prohibited.")
-        except ValueError as err:
-            if "Access to private/local" in str(err):
-                raise
-            # If not a valid standard IP string, continue
-            continue
+            addr_info = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
+        except socket.gaierror as err:
+            raise httpcore.ConnectError(f"Could not resolve host '{host}': {err}") from err
+
+        if not addr_info:
+            raise httpcore.ConnectError(f"Could not resolve host '{host}'.")
+
+        for item in addr_info:
+            _validate_ip_address(item[4][0])
+
+        last_err: OSError | None = None
+        for family, socktype, proto, _canonname, sockaddr in addr_info:
+            sock: socket.socket | None = None
+            try:
+                sock = socket.socket(family, socktype, proto)
+                if timeout is not None:
+                    sock.settimeout(timeout)
+                if local_address is not None:
+                    sock.bind((local_address, 0))
+                if socket_options is not None:
+                    for option in socket_options:
+                        sock.setsockopt(*option)
+                sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+                sock.connect(sockaddr)
+                return httpcore._backends.sync.SyncStream(sock)
+            except TimeoutError as err:
+                if sock is not None:
+                    sock.close()
+                last_err = err
+            except OSError as err:
+                if sock is not None:
+                    sock.close()
+                last_err = err
+
+        if isinstance(last_err, TimeoutError):
+            raise httpcore.ConnectTimeout(str(last_err)) from last_err
+        raise httpcore.ConnectError(str(last_err or f"Failed to connect to {host}:{port}"))
+
+
+class _SSRFSafeTransport(httpx.HTTPTransport):
+    """HTTPTransport that blocks env proxy overrides and pins DNS resolution per connection."""
+
+    def __init__(self) -> None:
+        super().__init__(trust_env=False)
+        self._pool._network_backend = _SSRFSafeSyncBackend()
 
 
 def clean_html_to_markdown(html_text: str, source_url: str) -> tuple[str, str]:
@@ -121,11 +196,40 @@ def clean_html_to_markdown(html_text: str, source_url: str) -> tuple[str, str]:
     return (extracted_title or "Web Article", markdown)
 
 
+def _read_bounded_response_text(resp: httpx.Response) -> str:
+    """Reads an HTTP response stream up to MAX_WEB_RESPONSE_BYTES and decodes text."""
+    content_length_hdr = resp.headers.get("content-length")
+    if content_length_hdr:
+        try:
+            if int(content_length_hdr) > MAX_WEB_RESPONSE_BYTES:
+                raise ValueError(
+                    f"Response body exceeds maximum allowed size of {MAX_WEB_RESPONSE_BYTES} bytes."
+                )
+        except ValueError as err:
+            if "Response body exceeds" in str(err):
+                raise
+
+    chunks: list[bytes] = []
+    total_bytes = 0
+    for chunk in resp.iter_bytes(chunk_size=65536):
+        total_bytes += len(chunk)
+        if total_bytes > MAX_WEB_RESPONSE_BYTES:
+            raise ValueError(
+                f"Response body exceeds maximum allowed size of {MAX_WEB_RESPONSE_BYTES} bytes."
+            )
+        chunks.append(chunk)
+
+    encoding = resp.encoding or "utf-8"
+    return b"".join(chunks).decode(encoding, errors="replace")
+
+
 def fetch_web_article(url_str: str, custom_title: str | None = None) -> tuple[str, str]:
     """
     Fetches a web article securely, parses readable content, and returns (title, markdown).
+    Disables automatic redirects and validates every redirect hop against SSRF rules.
     """
-    validate_public_url(url_str)
+    current_url = url_str.strip()
+    validate_public_url(current_url)
 
     headers = {
         "User-Agent": "NotebookLM-Lite/1.0 (Research & Education Assistant; +https://github.com/google/notebooklm)",
@@ -133,27 +237,55 @@ def fetch_web_article(url_str: str, custom_title: str | None = None) -> tuple[st
         "Accept-Language": "en-US,en;q=0.9",
     }
 
+    content_type = ""
+    response_text = ""
+
     try:
-        with httpx.Client(timeout=15.0, follow_redirects=True, headers=headers) as client:
-            resp = client.get(url_str)
-            resp.raise_for_status()
+        with httpx.Client(
+            timeout=15.0,
+            follow_redirects=False,
+            headers=headers,
+            transport=_SSRFSafeTransport(),
+        ) as client:
+            for hop in range(MAX_REDIRECT_HOPS + 1):
+                validate_public_url(current_url)
+                with client.stream("GET", current_url) as resp:
+                    if resp.is_redirect:
+                        location = resp.headers.get("location")
+                        if not location:
+                            raise ValueError("Redirect response missing Location header.")
+                        if hop >= MAX_REDIRECT_HOPS:
+                            raise ValueError(
+                                f"Too many redirects (exceeded {MAX_REDIRECT_HOPS} hops)."
+                            )
+                        current_url = urljoin(current_url, location)
+                        validate_public_url(current_url)
+                        continue
 
-            # Ensure response is HTML
-            content_type = resp.headers.get("content-type", "").lower()
-            if "text/html" not in content_type and "application/xhtml" not in content_type:
-                # If plain text or markdown, return raw
-                if "text/plain" in content_type or "text/markdown" in content_type:
-                    title = custom_title or urlparse(url_str).path.split("/")[-1] or "Web Document"
-                    return title, f"# {title}\n\n*Source: [{url_str}]({url_str})*\n\n{resp.text}"
-                raise ValueError(f"Target URL returned non-HTML content type: '{content_type}'")
+                    resp.raise_for_status()
 
-            html_content = resp.text
+                    content_type = resp.headers.get("content-type", "").lower()
+                    is_html = "text/html" in content_type or "application/xhtml" in content_type
+                    is_plain = "text/plain" in content_type or "text/markdown" in content_type
+                    if not is_html and not is_plain:
+                        raise ValueError(f"Target URL returned non-HTML content type: '{content_type}'")
+
+                    response_text = _read_bounded_response_text(resp)
+                    break
     except httpx.HTTPStatusError as e:
         raise ValueError(f"HTTP error {e.response.status_code} while fetching URL.")
     except httpx.RequestError as e:
         raise ValueError(f"Failed to fetch webpage: {e}")
 
-    extracted_title, markdown_content = clean_html_to_markdown(html_content, url_str)
+    if "text/plain" in content_type or "text/markdown" in content_type:
+        title = (
+            custom_title.strip()
+            if custom_title and custom_title.strip()
+            else (urlparse(current_url).path.split("/")[-1] or "Web Document")
+        )
+        return title, f"# {title}\n\n*Source: [{current_url}]({current_url})*\n\n{response_text}"
+
+    extracted_title, markdown_content = clean_html_to_markdown(response_text, current_url)
     final_title = custom_title.strip() if custom_title and custom_title.strip() else extracted_title
     return (final_title, markdown_content)
 
@@ -196,9 +328,12 @@ def fetch_youtube_transcript(url_str: str, custom_title: str | None = None) -> t
     # 1. Fetch title via YouTube oEmbed API
     video_title = f"YouTube Video ({video_id})"
     try:
-        oembed_url = f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={video_id}&format=json"
-        with httpx.Client(timeout=5.0) as client:
-            resp = client.get(oembed_url)
+        oembed_url = "https://www.youtube.com/oembed"
+        with httpx.Client(timeout=5.0, follow_redirects=False, transport=_SSRFSafeTransport()) as client:
+            resp = client.get(
+                oembed_url,
+                params={"url": f"https://www.youtube.com/watch?v={video_id}", "format": "json"},
+            )
             if resp.status_code == 200:
                 data = resp.json()
                 video_title = data.get("title", video_title)
@@ -210,8 +345,15 @@ def fetch_youtube_transcript(url_str: str, custom_title: str | None = None) -> t
     # 2. Fetch transcript via youtube_transcript_api
     try:
         api = YouTubeTranscriptApi()
-        transcript_data = api.get_transcript(video_id)
-    except (TranscriptsDisabled, NoTranscriptFound, CouldNotRetrieveTranscript) as e:
+        try:
+            fetched_transcript = api.fetch(video_id, languages=("en", "en-US", "en-GB"))
+        except NoTranscriptFound:
+            transcript_list = api.list(video_id)
+            fallback_transcript = next(iter(transcript_list), None)
+            if fallback_transcript is None:
+                raise
+            fetched_transcript = fallback_transcript.fetch()
+    except (TranscriptsDisabled, NoTranscriptFound, CouldNotRetrieveTranscript, YouTubeTranscriptApiException) as e:
         raise ValueError(f"Could not retrieve captions/transcript for this video: {e}")
     except Exception as e:
         raise ValueError(f"Transcript fetch failed: {e}")
@@ -221,9 +363,9 @@ def fetch_youtube_transcript(url_str: str, custom_title: str | None = None) -> t
     current_section_time = 0.0
     current_lines: list[str] = []
 
-    for entry in transcript_data:
-        start_time = float(entry.get("start", 0.0))
-        text = entry.get("text", "").strip()
+    for snippet in fetched_transcript:
+        start_time = float(snippet.start)
+        text = snippet.text.strip()
         if not text:
             continue
 

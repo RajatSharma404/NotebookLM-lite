@@ -23,6 +23,10 @@ INJECTION_PATTERNS = [
     r"(?i)\[\s*INST\s*\]",
     r"(?i)<\|im_start\|>\s*system",
     r"(?i)<\|system\|>",
+    r"(?i)<\|assistant\|>",
+    r"(?i)<\|user\|>",
+    r"(?i)<\|endoftext\|>",
+    r"(?i)<<\s*SYS\s*>>",
 ]
 
 COMPILED_PATTERNS = [re.compile(p) for p in INJECTION_PATTERNS]
@@ -85,11 +89,22 @@ def sanitize_text(text: str) -> str:
     for char, replacement in ZERO_WIDTH_CHARS.items():
         cleaned = cleaned.replace(char, replacement)
 
-    # 3. Defang raw model role tokens to prevent instruction hijacking
+    # 3. Defang raw model role tokens and prompt boundary delimiters to prevent instruction hijacking
     cleaned = re.sub(r"(?i)<\|im_start\|>", "[neutralized_im_start]", cleaned)
     cleaned = re.sub(r"(?i)<\|im_end\|>", "[neutralized_im_end]", cleaned)
+    cleaned = re.sub(r"(?i)<\|system\|>", "[neutralized_system]", cleaned)
+    cleaned = re.sub(r"(?i)<\|assistant\|>", "[neutralized_assistant]", cleaned)
+    cleaned = re.sub(r"(?i)<\|user\|>", "[neutralized_user]", cleaned)
+    cleaned = re.sub(r"(?i)<\|endoftext\|>", "[neutralized_endoftext]", cleaned)
+    cleaned = re.sub(r"(?i)<<\s*/?\s*SYS\s*>>", "[neutralized_SYS]", cleaned)
     cleaned = re.sub(r"(?i)\[\s*INST\s*\]", "[neutralized_INST]", cleaned)
+    cleaned = re.sub(r"(?i)\[\s*/\s*INST\s*\]", "[neutralized_/INST]", cleaned)
     cleaned = re.sub(r"(?i)```system", "```escaped_system", cleaned)
+    cleaned = re.sub(
+        r"(?i)={3,}\s*(?:BEGIN|END)\b[^\r\n]*?={3,}",
+        "[neutralized_boundary]",
+        cleaned,
+    )
 
     # 4. Collapse excessive blank lines
     cleaned = re.sub(r"\n{4,}", "\n\n\n", cleaned)
