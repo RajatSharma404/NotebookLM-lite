@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+# Repo-local pre-push constraint runner (activated via: git config --local core.hooksPath .githooks)
+set -e
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+cd "$REPO_ROOT"
+
+if [ -x ".venv/Scripts/python.exe" ]; then
+  PYTHON_BIN=".venv/Scripts/python.exe"
+elif [ -x ".venv/bin/python" ]; then
+  PYTHON_BIN=".venv/bin/python"
+elif command -v python3 >/dev/null 2>&1; then
+  PYTHON_BIN="python3"
+else
+  PYTHON_BIN="python"
+fi
+
+echo "[pre-push] Running NotebookLM-lite repository constraints via $PYTHON_BIN..."
+exec "$PYTHON_BIN" scripts/pre_push_check.py

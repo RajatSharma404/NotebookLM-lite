@@ -137,6 +137,37 @@ describe('useNotebookStore', () => {
     expect(state.messages[1].isPartial).toBe(true);
     expect(state.messages[1].content).toContain('Partial before network drop');
   });
+
+  it('replaces stale nb_default activeNotebookId with valid backend notebook on fetchNotebooks', async () => {
+    const validId = asNotebookId('nb_server_real');
+    useNotebookStore.setState({ activeNotebookId: asNotebookId('nb_default') });
+
+    const nbSpy = vi.spyOn(apiClient, 'getNotebooks').mockResolvedValue([
+      {
+        id: validId,
+        title: 'My Research Notebook',
+        created_at: '2026-11-30T00:00:00Z',
+        updated_at: '2026-11-30T00:00:00Z',
+        source_count: 0,
+        note_count: 0
+      }
+    ]);
+    const srcSpy = vi.spyOn(apiClient, 'getSources').mockResolvedValue([]);
+    const thrSpy = vi.spyOn(apiClient, 'getChatThreads').mockResolvedValue([]);
+    const noteSpy = vi.spyOn(apiClient, 'getNotes').mockResolvedValue([]);
+    const artSpy = vi.spyOn(apiClient, 'getStudioArtifacts').mockResolvedValue([]);
+
+    await useNotebookStore.getState().fetchNotebooks();
+
+    nbSpy.mockRestore();
+    srcSpy.mockRestore();
+    thrSpy.mockRestore();
+    noteSpy.mockRestore();
+    artSpy.mockRestore();
+
+    expect(useNotebookStore.getState().activeNotebookId).toBe(validId);
+    expect(useNotebookStore.getState().notebooks[0].title).toBe('My Research Notebook');
+  });
 });
 
 describe('useUiPrefsStore migration and actions', () => {

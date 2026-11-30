@@ -137,28 +137,32 @@ export const useNotebookStore = create<NotebookStoreState>()(
             notebooksState: { status: 'success', data: notebooks }
           });
           const { activeNotebookId } = get();
-          if (!activeNotebookId) {
-            if (notebooks.length > 0) {
-              await get().selectNotebook(notebooks[0].id);
-            } else {
-              try {
-                await get().createNotebook('Untitled Research Notebook');
-              } catch {
-                const fallbackId = asNotebookId('nb_default');
-                const fallbackNb: Notebook = {
-                  id: fallbackId,
-                  title: 'Untitled Research Notebook',
-                  created_at: new Date().toISOString(),
-                  updated_at: new Date().toISOString(),
-                  source_count: 0,
-                  note_count: 0
-                };
-                set({
-                  notebooks: [fallbackNb],
-                  activeNotebookId: fallbackId,
-                  notebooksState: { status: 'success', data: [fallbackNb] }
-                });
-              }
+          const hasValidActive =
+            Boolean(activeNotebookId) &&
+            notebooks.some((nb) => nb.id === activeNotebookId);
+
+          if (hasValidActive && activeNotebookId) {
+            await get().selectNotebook(activeNotebookId);
+          } else if (notebooks.length > 0) {
+            await get().selectNotebook(notebooks[0].id);
+          } else {
+            try {
+              await get().createNotebook('Untitled Research Notebook');
+            } catch {
+              const fallbackId = asNotebookId('nb_default');
+              const fallbackNb: Notebook = {
+                id: fallbackId,
+                title: 'Untitled Research Notebook',
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                source_count: 0,
+                note_count: 0
+              };
+              set({
+                notebooks: [fallbackNb],
+                activeNotebookId: fallbackId,
+                notebooksState: { status: 'success', data: [fallbackNb] }
+              });
             }
           }
         } catch (err: unknown) {
@@ -714,9 +718,12 @@ export const useNotebookStore = create<NotebookStoreState>()(
       name: 'notebooklm_data_v1',
       version: 1,
       storage: createJSONStorage(() => localStorage),
-      // Only persist persistent domain data, exclude active stream and abort controllers
+      // Only persist persistent domain data, exclude synthetic fallback IDs, active stream, and abort controllers
       partialize: (state) => ({
-        activeNotebookId: state.activeNotebookId
+        activeNotebookId:
+          state.activeNotebookId && state.activeNotebookId !== 'nb_default'
+            ? state.activeNotebookId
+            : null
       }),
       migrate: (persistedState: unknown) => {
         if (!persistedState || typeof persistedState !== 'object') {
@@ -725,7 +732,9 @@ export const useNotebookStore = create<NotebookStoreState>()(
         const raw = persistedState as { activeNotebookId?: unknown };
         return {
           activeNotebookId:
-            typeof raw.activeNotebookId === 'string' ? asNotebookId(raw.activeNotebookId) : null
+            typeof raw.activeNotebookId === 'string' && raw.activeNotebookId !== 'nb_default'
+              ? asNotebookId(raw.activeNotebookId)
+              : null
         } as Partial<NotebookStoreState> as NotebookStoreState;
       }
     }

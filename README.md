@@ -253,7 +253,7 @@ NotebookLM-lite/
 │   ├── audio/                       # Synthesized MP3 podcast episodes
 │   ├── uploads/                     # Uploaded source documents
 │   └── notebooklm.db                # SQLite WAL database file
-├── tests/                           # Pytest Backend Suite (47 Tests Passing)
+├── tests/                           # Pytest Backend Suite (64 Tests Passing)
 │   ├── evals/                       # Evaluation & Benchmark Suite
 │   │   ├── evaluator.py             # RAG evaluation metrics (Precision, Recall, etc.)
 │   │   ├── golden_dataset.py        # Multi-document golden test matrix
@@ -285,11 +285,15 @@ NotebookLM-lite/
 │   │   ├── hooks/                   # Custom Hooks (useStream, useHotkeys, useAudioPlayer)
 │   │   ├── store/                   # Versioned Zustand Stores (notebookStore, uiPrefsStore)
 │   │   ├── styles/                  # Design Tokens & Craft Stylesheets
-│   │   ├── test/                    # Vitest Frontend Test Suites (47 Tests Passing)
+│   │   ├── test/                    # Vitest Frontend Test Suites (56 Tests Passing)
 │   │   ├── types.ts                 # Branded IDs & Discriminated Unions
 │   │   └── App.tsx                  # 3-Pane Application Shell
 │   ├── package.json                 # Frontend dependencies
 │   └── vite.config.ts               # Vite configuration with KaTeX vendor splitting
+├── docs/                            # Project Docs, Backend Runbook & CI/CD Specs
+├── .github/workflows/ci.yml         # GitHub Actions CI/CD Pipeline
+├── .githooks/pre-push               # Repo-local Pre-Push Constraint Gate
+├── scripts/pre_push_check.py        # Pre-push verification script
 ├── pyproject.toml                   # Ruff & Pytest configuration
 ├── requirements.txt                 # Backend Python dependencies
 ├── CONTEXT.md                       # Living chronological session context log
@@ -469,11 +473,13 @@ Open **`http://localhost:8000`** in your browser. Everything is ready immediatel
 
 ## Verification & Test Suites
 
+See [docs/README.md](docs/README.md), [docs/BACKEND.md](docs/BACKEND.md), and [docs/CICD.md](docs/CICD.md) for full backend runbooks, API references, and CI/CD pre-push constraints.
+
 ### Run All Backend Tests (Pytest)
 From the project root:
 ```bash
-# Run complete test suite (47 tests passing)
-pytest tests/ -v
+# Run complete test suite (64 tests passing)
+pytest -v
 
 # Run non-slow tests
 pytest -v -m "not slow"
@@ -491,7 +497,7 @@ ruff check .
 ### Run All Frontend Tests (Vitest)
 From the `frontend/` directory:
 ```bash
-# Run Vitest suite (47 tests passing across 7 test files)
+# Run Vitest suite (56 tests passing across 8 test files)
 npm test
 
 # Verify TypeScript strict typecheck (0 errors)
